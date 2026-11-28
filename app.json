@@ -24,17 +24,17 @@
  "recent_days": 365,
  "offers": {
   "enabled": true,
-  "days": 14,
+  "days": 34,
   "min_drop_percent": 5,
   "manual": {}
  },
  "bought_together": {
-  "days": 90,
-  "min_count": 2,
+  "days": 120,
+  "min_count": 3,
   "max": 4
  },
  "recent_source": [
   "purchase"
  ],
- "updated": "2026-11-28T22:36:28Z"
+ "updated": "2026-11-28T22:56:03Z"
 }
