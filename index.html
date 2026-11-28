@@ -86,6 +86,12 @@ select.tool{display:block}
 .nv.prev{right:6px}.nv.next{left:6px}.nv:disabled{opacity:.25}
 .nvc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 10px;border-radius:999px;z-index:2}
 .backp{display:block;width:calc(100% - 48px);text-align:right;background:#fff;border:0;border-radius:12px;padding:9px 12px;margin:0 0 8px;font-size:13px;color:var(--brand);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
+.stw{position:relative}
+.sa{display:none;position:absolute;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.96);box-shadow:0 1px 6px rgba(0,0,0,.3);color:var(--brand);font-size:22px;line-height:30px;padding:0;z-index:3;align-items:center;justify-content:center;cursor:pointer}
+.stw .sa{top:34%}
+#catwrap .sa{top:calc(50% - 8px)}
+.sa-r{right:2px}.sa-l{left:2px}
+@media (hover:hover) and (pointer:fine){.sa.on{display:flex}.strip,#chips,#qchips{cursor:grab}.strip.drag,#chips.drag,#qchips.drag{cursor:grabbing}.strip img,#chips *{-webkit-user-drag:none;user-select:none}}
 .strip{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
 .mini{flex:0 0 118px;background:#fff;border-radius:14px;padding:6px;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.06)}
@@ -136,7 +142,7 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
   <div id="banner" style="display:none"></div>
   <input id="search" type="search" placeholder="🔍 ابحث بالاسم أو المقاس..." autocomplete="off">
   <div id="qchips"></div>
-  <div id="catwrap"><div id="chips"></div></div>
+  <div id="catwrap"><button class="sa sa-r" aria-label="السابق">›</button><div id="chips"></div><button class="sa sa-l" aria-label="التالي">‹</button></div>
   <div style="display:flex;gap:8px;padding-bottom:6px">
     <button id="fbtn" class="tool"></button>
     <select id="sort" class="tool">
@@ -255,8 +261,24 @@ function loadMore() {
   $('#grid').insertAdjacentHTML('beforeend', curList.slice(shown, to).map(card).join(''));
   shown = to;
 }
+/* تحريك الصفوف الأفقية بالماوس (الكمبيوتر): أسهم على الجنبات + سحب بالماوس. على الموبايل بتتحرك بالسحب باللمس زي ما هي */
+function wireScroller(wrap, sc) {
+  const r = wrap.querySelector('.sa-r'), l = wrap.querySelector('.sa-l'); if (!r || !l) return;
+  const upd = () => { const x = Math.abs(sc.scrollLeft), max = sc.scrollWidth - sc.clientWidth; r.classList.toggle('on', x > 4); l.classList.toggle('on', max - x > 4); };
+  const step = () => Math.max(160, sc.clientWidth * 0.8);
+  r.onclick = e => { e.stopPropagation(); sc.scrollBy({left: step(), behavior: 'smooth'}); };
+  l.onclick = e => { e.stopPropagation(); sc.scrollBy({left: -step(), behavior: 'smooth'}); };
+  sc.addEventListener('scroll', upd, {passive: true}); wrap._upd = upd; upd(); setTimeout(upd, 350);
+}
+function wireStrips(root) { root.querySelectorAll('.stw').forEach(w => wireScroller(w, w.querySelector('.strip'))); }
+let dragEl = null, dragX = 0, dragL = 0, dragMoved = false;
+document.addEventListener('mousedown', e => { const el = e.target.closest('.strip, #chips, #qchips'); if (!el || e.button !== 0) return; dragEl = el; dragX = e.clientX; dragL = el.scrollLeft; dragMoved = false; });
+window.addEventListener('mousemove', e => { if (!dragEl) return; const dx = e.clientX - dragX; if (!dragMoved && Math.abs(dx) < 5) return; dragMoved = true; dragEl.classList.add('drag'); dragEl.scrollLeft = dragL - dx; });
+window.addEventListener('mouseup', () => { if (dragEl) { dragEl.classList.remove('drag'); dragEl = null; if (dragMoved) setTimeout(() => { dragMoved = false; }, 60); } });
+document.addEventListener('click', e => { if (dragMoved) { e.stopPropagation(); e.preventDefault(); dragMoved = false; } }, true);
 function catFade() {
   const el = $('#chips'), w = $('#catwrap');
+  if (w._upd) w._upd();
   w.classList.toggle('end', el.scrollWidth <= el.clientWidth + 4 || Math.abs(el.scrollLeft) + el.clientWidth >= el.scrollWidth - 4);
 }
 function nudgeChips() {  /* حركة صغيرة مرة في الجلسة تنبّه إن الأقسام بتتسحب */
@@ -310,7 +332,7 @@ function miniHtml(x) {
   return '<div class="mini" data-r="' + x.id + '"><div class="mimg"><img loading="lazy" alt="" src="' + imgUrl(x, 't') + '" onload="this.className=\'ok\'" onerror="this.style.display=\'none\'"><button class="qa" data-q="' + x.id + '" aria-label="أضف للطلب">＋</button></div><div class="mn">' + esc(x.n) + '</div>' +
     (CFG.show_price !== false ? '<div class="mp">' + fmt(minPrice(x)) + ' ج</div>' : '') + '</div>';
 }
-const stripHtml = list => '<div class="strip">' + list.map(miniHtml).join('') + '</div>';
+const stripHtml = list => '<div class="stw"><button class="sa sa-r" aria-label="السابق">›</button><div class="strip">' + list.map(miniHtml).join('') + '</div><button class="sa sa-l" aria-label="التالي">‹</button></div>';
 function relatedHtml(p) {
   const bt = (p.bt || []).map(id => byId[id]).filter(x => x && x.q > 0).slice(0, 6), sim = similarTo(p, 8, bt.map(x => x.id));
   return (bt.length ? '<div class="sec">🛒 الناس بتشتريه مع المنتج ده</div>' + stripHtml(bt) : '') + (sim.length ? '<div class="sec">منتجات مشابهة</div>' + stripHtml(sim) : '');
@@ -361,7 +383,7 @@ function openProduct(id) {
     (sizes ? '<div class="sec">📏 اختر المقاس / الخيار</div><div class="sizes" id="sizes"></div>' : '') +
     '<div class="arow"><div class="stp"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div><button class="btn main" id="add">🛒 أضف للطلب</button></div><div id="rel"></div>');
   $('#panel').scrollTop = 0;
-  $('#rel').innerHTML = relatedHtml(p);
+  $('#rel').innerHTML = relatedHtml(p); wireStrips($('#rel'));
   const bb = $('.bigbox'); let sx = 0, sy = 0;   /* سحب الصورة يمين/شمال للتنقل */
   bb.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
   bb.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) navStep(dx < 0 ? 1 : -1); }, {passive: true});
@@ -572,7 +594,7 @@ function openCart() {
   openSheet('<h2 style="margin-top:4px">🛒 طلبك</h2><div style="margin-top:10px" id="lines"></div><div id="tots"></div><div id="csug"></div>' +
     '<input class="f" id="cname" placeholder="اسمك (اختياري)" value="' + esc(name) + '"><input class="f" id="cphone" type="tel" inputmode="tel" placeholder="رقم التليفون (اختياري)" value="' + esc(extra.phone) + '"><input class="f" id="caddr" placeholder="العنوان للتوصيل (اختياري)" value="' + esc(extra.addr) + '"><textarea class="f" id="cnote" rows="2" placeholder="ملاحظات (اختياري)"></textarea>' +
     '<button class="btn wa" id="sendtxt">📲 إرسال الطلب على واتساب</button><button class="btn img" id="sendimg">🖼️ إرسال الفاتورة كصورة</button><button class="btn del" id="clear">🗑️ مسح الطلب</button>');
-  const redraw = () => { $('#lines').innerHTML = linesHtml(); $('#tots').innerHTML = totalsHtml(); $('#csug').innerHTML = cartSuggestHtml(); };
+  const redraw = () => { $('#lines').innerHTML = linesHtml(); $('#tots').innerHTML = totalsHtml(); $('#csug').innerHTML = cartSuggestHtml(); wireStrips($('#csug')); };
   const vals = () => { const n = $('#cname').value.trim(); extra.phone = $('#cphone').value.trim(); extra.addr = $('#caddr').value.trim(); try { localStorage.setItem('tb_name', n); localStorage.setItem('tb_extra', JSON.stringify(extra)); } catch (e) {} return [n, $('#cnote').value.trim()]; };
   $('#panel').onclick = e => {
     const qa = e.target.closest('.qa'); if (qa) { quickAdd(+qa.dataset.q); redraw(); return; }
@@ -706,6 +728,7 @@ document.addEventListener('keydown', e => { if (!sheetOpen || !$('#bigimg')) ret
 const chipClick = e => { const b = e.target.closest('.chip-c'); if (b) { cat = b.dataset.c; renderChips(); renderGrid(); } };
 $('#chips').addEventListener('click', chipClick); $('#qchips').addEventListener('click', chipClick);
 $('#chips').addEventListener('scroll', catFade, {passive: true});
+wireScroller($('#catwrap'), $('#chips'));
 let st, st2; $('#search').addEventListener('input', e => { const raw = e.target.value.trim(); clearTimeout(st); st = setTimeout(() => { q = ar(raw); renderGrid(); }, 150); clearTimeout(st2); st2 = setTimeout(() => { if (raw.length >= 2) track('search/' + raw, 'بحث: ' + raw); }, 1500); });
 $('#barbtn').addEventListener('click', openCart);
 $('#hist').addEventListener('click', openOrders);
