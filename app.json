@@ -17,6 +17,9 @@
  "goatcounter": "",
  "umami": "bfb1f154-f0eb-427d-ab0e-cc1a32c78a31",
  "product_pages": true,
+ "facebook": "https://www.facebook.com/profile.php?id=100063736136581",
+ "address": "مصيف جمصة بجوار الموقف - محافظة الدقهلية",
+ "map_url": "https://www.google.com/maps/place/Trabiah+tools+for+household/@31.4396174,31.5345909,17z/data=!3m1!4b1!4m6!3m5!1s0x14f75eaa9e5a8dc7:0xa56742c49997b321!8m2!3d31.4396174!4d31.5371712",
  "min_price": 4,
  "only_pos": true,
  "hide_no_image": true,
@@ -36,5 +39,5 @@
  "recent_source": [
   "purchase"
  ],
- "updated": "2026-12-01T19:23:12Z"
+ "updated": "2026-12-01T19:31:17Z"
 }
