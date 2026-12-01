@@ -40,7 +40,8 @@ header .t{flex:1;line-height:1.2}header .t b{font-size:21px;display:block}header
 
 #count{color:var(--mut);font-size:12px;padding:0 4px 8px}
 .tool{flex:1;background:#fff;border:0;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;color:var(--brand);text-align:center;text-align-last:center;box-shadow:0 1px 2px rgba(0,0,0,.06);font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px}
-select.tool{display:block}
+select.tool{display:block;min-width:0}
+#fbtn{flex:1.45;white-space:nowrap}
 .fcnt{min-width:18px;border-radius:9px;background:var(--brand);color:#fff;font-size:11px;padding:0 5px;line-height:18px}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
 .card{background:#fff;border-radius:18px;padding:8px 8px 10px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);cursor:pointer;display:flex;flex-direction:column;transition:transform .12s}
@@ -146,7 +147,7 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
   <div style="display:flex;gap:8px;padding-bottom:6px">
     <button id="fbtn" class="tool"></button>
     <select id="sort" class="tool">
-      <option value="">الترتيب: الافتراضي</option><option value="new">الأحدث</option><option value="top">الأكثر مبيعًا</option><option value="low">الأرخص</option><option value="high">الأغلى</option>
+      <option value="">الترتيب</option><option value="new">الأحدث</option><option value="top">الأكثر مبيعًا</option><option value="low">الأرخص</option><option value="high">الأغلى</option>
     </select>
   </div>
   <div id="count"></div>
@@ -433,7 +434,7 @@ const PRICE_RANGES = [{label: 'أقل من 50 ج', min: 0, max: 50}, {label: '50
 const FILTER_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18M7 12h10M10 18h4"/></svg>';
 function renderFilterBtn() {
   const n = (size ? 1 : 0) + (prange !== null ? 1 : 0);
-  $('#fbtn').innerHTML = FILTER_ICON + '<span>تصفية</span>' + (n ? '<span class="fcnt">' + n + '</span>' : '');
+  $('#fbtn').innerHTML = FILTER_ICON + '<span>تصفية بالمقاس - بالسعر</span>' + (n ? '<span class="fcnt">' + n + '</span>' : '');
 }
 function openFilter() {
   const avail = SIZE_RANGES.filter(r => P.some(p => p.v.some(v => v.q >= 1 && matchRange(v.l, r.key))));
