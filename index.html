@@ -39,12 +39,11 @@ header .t{flex:1;line-height:1.2}header .t b{font-size:21px;display:block}header
 .chip-c.on{background:var(--brand);color:#fff}
 
 #count{color:var(--mut);font-size:12px;padding:0 4px 8px}
-.shopinfo{background:#fff;border-radius:18px;padding:16px;margin:16px 0 96px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);text-align:center}
-.si-h{font-weight:800;font-size:16px;color:var(--brand)}
-.si-a{margin:6px 0 12px;font-size:14px;color:#374151;line-height:1.7}
-.si-b{display:flex;gap:8px}
-a.si-l{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:11px 6px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none;color:#fff}
-a.si-l.map{background:var(--brand)}a.si-l.fb{background:#1877F2}a.si-l.wa{background:#25D366}
+.shopbar{display:flex;align-items:center;gap:8px;margin:8px 2px 0;background:#fff;border-radius:14px;padding:7px 10px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.sb-a{flex:1;min-width:0;font-size:12.5px;line-height:1.45;color:#374151;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+a.si-l{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;font-size:16px;font-weight:800}
+a.si-l.map{background:var(--brand)}a.si-l.fb{background:#1877F2;font-family:Georgia,serif;font-size:19px}a.si-l.wa{background:#25D366}
+a.si-l svg{width:18px;height:18px;fill:#fff}
 .tool{flex:1;background:#fff;border:0;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;color:var(--brand);text-align:center;text-align-last:center;box-shadow:0 1px 2px rgba(0,0,0,.06);font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px}
 select.tool{display:block;min-width:0}
 #fbtn{flex:1.45;white-space:nowrap}
@@ -147,6 +146,7 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
 </header>
 <div class="wrap">
   <div id="banner" style="display:none"></div>
+  <div id="info"></div>
   <input id="search" type="search" placeholder="🔍 ابحث بالاسم أو المقاس..." autocomplete="off">
   <div id="qchips"></div>
   <div id="catwrap"><button class="sa sa-r" aria-label="السابق">›</button><div id="chips"></div><button class="sa sa-l" aria-label="التالي">‹</button></div>
@@ -161,7 +161,6 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
   <div id="empty"></div>
   <div id="more"></div>
   <button class="offline" id="offline">📥 احفظ الكتالوج على موبايلك (يشتغل من غير نت)</button>
-  <div id="info"></div>
 </div>
 <div id="bar"><button id="barbtn"></button></div>
 <div id="sheet"><div class="ov" id="ov"></div><div id="panel"></div></div>
@@ -581,12 +580,12 @@ function orderText(name, note) {
 function renderInfo() {
   const el = $('#info'); if (!el) return;
   const wa = String(CFG.whatsapp || '').replace(/\D/g, ''), waUrl = wa ? 'https://wa.me/' + wa : CFG.wa_link;
-  const links = (CFG.map_url ? '<a class="si-l map" data-t="map" href="' + esc(CFG.map_url) + '" target="_blank" rel="noopener">📍 الخريطة</a>' : '') +
-    (CFG.facebook ? '<a class="si-l fb" data-t="facebook" href="' + esc(CFG.facebook) + '" target="_blank" rel="noopener">فيسبوك</a>' : '') +
-    (waUrl ? '<a class="si-l wa" data-t="whatsapp" href="' + esc(waUrl) + '" target="_blank" rel="noopener">واتساب</a>' : '');
+  const CHAT = '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 00-2 2v18l4-4h14a2 2 0 002-2V4a2 2 0 00-2-2z"/></svg>';
+  const links = (CFG.map_url ? '<a class="si-l map" data-t="map" aria-label="الموقع على الخريطة" title="الموقع على الخريطة" href="' + esc(CFG.map_url) + '" target="_blank" rel="noopener">📍</a>' : '') +
+    (CFG.facebook ? '<a class="si-l fb" data-t="facebook" aria-label="صفحتنا على فيسبوك" title="صفحتنا على فيسبوك" href="' + esc(CFG.facebook) + '" target="_blank" rel="noopener">f</a>' : '') +
+    (waUrl ? '<a class="si-l wa" data-t="whatsapp" aria-label="واتساب" title="واتساب" href="' + esc(waUrl) + '" target="_blank" rel="noopener">' + CHAT + '</a>' : '');
   if (!links && !CFG.address) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="shopinfo"><div class="si-h">' + esc(CFG.store) + ' ' + esc(CFG.sub || '') + '</div>' +
-    (CFG.address ? '<div class="si-a">📍 ' + esc(CFG.address) + '</div>' : '') + '<div class="si-b">' + links + '</div></div>';
+  el.innerHTML = '<div class="shopbar"><div class="sb-a">📍 ' + esc(CFG.address || CFG.store) + '</div>' + links + '</div>';
 }
 function waLink(text) {
   const n = String(CFG.whatsapp || '').replace(/\D/g, '');
