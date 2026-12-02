@@ -113,6 +113,8 @@ select.tool{display:block;min-width:0}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin:10px 0 2px}
 .cc{background:#fff;border-radius:16px;padding:10px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);cursor:pointer;display:flex;flex-direction:column}
 .cc:active{transform:scale(.985)}
+.cc.t1{background:#E3F4EE}.cc.t2{background:#FDEBDD}.cc.t3{background:#E4F0FB}.cc.t4{background:#EEE9FB}.cc.t5{background:#FCE7EE}.cc.t6{background:#FFF4D6}
+.cc[class*=" t"] .ct img{background:#fff}
 .cc h4{margin:0 0 8px;font-size:15px;line-height:1.35}
 .cg{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;align-content:start}
 .cg.n1{grid-template-columns:1fr}
@@ -293,10 +295,14 @@ function secProducts(key) {
   return l.sort((a, b) => (a.bs || 9999) - (b.bs || 9999) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
 }
 function homeSpecs() {
-  if (Array.isArray(CFG.home_sections) && CFG.home_sections.length) return CFG.home_sections.map(x => typeof x === 'string' ? {g: x} : x).filter(x => x && x.g);
   const cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
   const ord = Array.isArray(CFG.cat_order) ? CFG.cat_order : [], rk = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
-  return ['__offers__', '__top__', '__u35__'].concat(Object.keys(cnt).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a])).map(g => ({g: g}));
+  const rest = Object.keys(cnt).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a]);
+  if (Array.isArray(CFG.home_sections) && CFG.home_sections.length) {
+    const list = CFG.home_sections.map(x => typeof x === 'string' ? {g: x} : x).filter(x => x && x.g), used = new Set(list.map(x => x.g));
+    return CFG.home_hide_rest ? list : list.concat(rest.filter(g => !used.has(g)).map(g => ({g: g})));   /* الفئات اللي مش مكتوبة بتتضاف في الآخر (إلا لو home_hide_rest) */
+  }
+  return ['__offers__', '__top__', '__u35__'].concat(rest).map(g => ({g: g}));
 }
 function tileItems(key, all) {
   const n = Math.max(1, +CFG.home_tile_items || 4), cv = (CFG.covers && CFG.covers[key]) || [], res = [], seen = {};
@@ -307,14 +313,14 @@ function tileItems(key, all) {
 function homeSections() {
   const n0 = +CFG.home_count || 10, res = [];
   homeSpecs().forEach(sp => {
-    const all = secProducts(sp.g); if (all.length < 2) return;
-    const strip = !!STRIPS[sp.g];
+    const strip = !!STRIPS[sp.g], all = secProducts(sp.g); if (all.length < (strip ? 2 : 1)) return;
     res.push({g: sp.g, kind: strip ? 'strip' : 'card', title: sp.title || titleOf(sp.g), total: all.length,
       list: strip ? all.slice(0, +sp.n || n0) : [], tiles: strip ? [] : tileItems(sp.g, all)});
   });
-  return res.slice(0, +CFG.home_max || 14);
+  return +CFG.home_max > 0 ? res.slice(0, +CFG.home_max) : res;
 }
-const cardHtml = sc => '<div class="cc" data-c="' + esc(sc.g) + '"><h4>' + esc(sc.title) + '</h4><div class="cg n' + Math.min(sc.tiles.length, 4) + '">' +
+const tone = g => { if (g === '__u35__') return ' t6'; let x = 0; String(g).split('').forEach(ch => { x = (x * 31 + ch.charCodeAt(0)) >>> 0; }); const r = x % 8; return r < 6 ? ' t' + (r + 1) : ''; };   /* لون فاتح ثابت لكل فئة حسب اسمها (2 من كل 8 بيفضلوا أبيض) */
+const cardHtml = sc => '<div class="cc' + tone(sc.g) + '" data-c="' + esc(sc.g) + '"><h4>' + esc(sc.title) + '</h4><div class="cg n' + Math.min(sc.tiles.length, 4) + '">' +
   sc.tiles.map(x => '<div class="ct"><img loading="lazy" alt="" src="' + imgUrl(x, 't') + '" onload="this.className=\'ok\'" onerror="this.style.display=\'none\'"><span>' + esc(x.n) + '</span></div>').join('') +
   '</div><span class="cl">عرض الكل (' + sc.total + ') ›</span></div>';
 function renderHome(secs) {
