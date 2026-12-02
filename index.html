@@ -69,7 +69,7 @@ select.tool{display:block;min-width:0}
 #empty{display:none;text-align:center;color:var(--mut);padding:40px 20px}
 #more{height:10px}
 .offline{display:block;margin:16px auto 0;border:0;background:#E5F1EE;color:var(--brand);font-weight:700;border-radius:14px;padding:12px 16px;font-size:14px}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.1);display:none;z-index:6}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.1);display:none;z-index:12}
 #barbtn{width:100%;border:0;background:var(--amber);color:#1F2937;font-weight:800;font-size:16px;border-radius:16px;padding:15px}
 #sheet{position:fixed;inset:0;z-index:20;display:none}
 #sheet.on{display:block}
@@ -135,6 +135,23 @@ select.tool{display:block;min-width:0}
 .pd{margin-top:8px;font-size:14px;line-height:1.75;color:var(--ink);white-space:pre-line}
 .pd.sn{background:#E5F1EE;border-radius:12px;padding:8px 10px;font-weight:700;color:var(--brand)}
 .gal{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 2px;margin-top:6px}
+#pv{position:fixed;inset:0;z-index:10;background:var(--page);overflow-y:auto;overscroll-behavior:contain;display:none;-webkit-overflow-scrolling:touch}
+#pv.on{display:block}
+.pvbar{position:sticky;top:0;z-index:4;background:var(--brand);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.pvbar .pvt{flex:1;font-weight:800;font-size:18px;text-align:center}
+.pvbar .bk{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:38px;height:38px;font-size:21px;line-height:1;padding:0;font-family:inherit}
+.pvw{max-width:980px;margin:0 auto;padding:0 14px calc(110px + env(safe-area-inset-bottom))}
+.crumbs{display:flex;align-items:center;gap:7px;overflow-x:auto;white-space:nowrap;padding:12px 0 8px;font-size:13px;scrollbar-width:none}
+.crumbs::-webkit-scrollbar{display:none}
+.crumbs i{font-style:normal;opacity:.45}
+.crumbs b{font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+.crumbs .cr{border:0;background:none;color:var(--brand);font-weight:700;padding:2px 0;font-family:inherit;font-size:13px}
+.pvg{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#pv .bigbox{height:min(46vh,420px);animation:none}
+.pvinfo h2{margin:0 0 4px;font-size:22px;line-height:1.4}
+.pvnote{margin-top:12px;background:#E5F1EE;color:var(--brand);border-radius:12px;padding:9px 12px;font-size:13px;font-weight:700;line-height:1.6}
+.askb{display:block;width:100%;margin-top:10px;border:0;background:#fff;color:#128C4A;font-weight:800;font-size:14px;border-radius:12px;padding:11px;font-family:inherit;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+@media(min-width:760px){.pvg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}.pvimg{position:sticky;top:68px}#pv .bigbox{height:min(62vh,540px)}}
 .gal button{flex:none;width:58px;height:58px;border:2px solid transparent;border-radius:12px;background:#fff;padding:2px;overflow:hidden}
 .gal button.on{border-color:var(--brand)}
 .gal img{width:100%;height:100%;object-fit:contain;border-radius:9px;display:block}
@@ -196,6 +213,7 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
 </div>
 <div id="bar"><button id="barbtn"></button></div>
 <div id="sheet"><div class="ov" id="ov"></div><div id="panel"></div></div>
+<div id="pv"></div>
 <div id="toast"></div>
 <script>
 (function(){
@@ -415,7 +433,7 @@ function openSheet(html) {
 function closeSheet(fromPop) {
   navBack = [];
   const bv = $('#bigvid'); if (bv) { try { bv.pause(); } catch (e) {} }
-  $('#sheet').classList.remove('on'); document.body.style.overflow = '';
+  $('#sheet').classList.remove('on'); document.body.style.overflow = pvOpen ? 'hidden' : '';
   if (sheetOpen) { sheetOpen = false; if (!fromPop) { try { history.back(); } catch (e) {} } }
 }
 
@@ -456,11 +474,11 @@ function quickAdd(id) {
   saveCart(); track('add/' + p.id, p.n); toast('✔ اتضاف: ' + p.n.slice(0, 26));
 }
 function openFromList(id) { navIds = curList.map(p => p.id); navBack = []; openProduct(id); }
-function openRelated(id) { if (curId) navBack.push(curId); const p = byId[id]; if (p) track('related/' + id, p.n); openProduct(id); }
+function openRelated(id) { const p = byId[id]; if (p) track('related/' + id, p.n); openProduct(id); }
 function navStep(d) {
   const i = navIds.indexOf(curId), j = i + d;
   if (i < 0 || j < 0 || j >= navIds.length) return;
-  openProduct(navIds[j]);
+  openProduct(navIds[j], 'replace');
 }
 
 const lblTokens = l => ar(l || '').split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean);
@@ -501,8 +519,49 @@ function wireGallery(p) {
     }
   };
 }
-function openProduct(id) {
+/* ---------- صفحة المنتج (صفحة كاملة فيها رجوع ومسار) ---------- */
+let pvOpen = false, pvD = 0, pvDirect = false, pvAfter = null;
+const baseTitle = document.title;
+function closePV() {
+  if (!pvOpen) return;
+  const bv = $('#bigvid'); if (bv) { try { bv.pause(); } catch (e) {} }
+  const el = $('#pv'); el.classList.remove('on'); el.innerHTML = '';
+  pvOpen = false; curId = 0; document.body.style.overflow = sheetOpen ? 'hidden' : '';
+  document.title = baseTitle;
+}
+function leavePV(after) {   /* نخرج من صفحة المنتج لقايمة المنتجات (بنرجع في التاريخ لحد أول صفحة منتج) */
+  const st = history.state, n = (st && st.pv && st.d) || 0;
+  const fin = () => {
+    closePV();
+    const s2 = history.state;
+    if (s2 && s2.pv) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+    if (after) after();
+  };
+  if (n > 0) {
+    pvAfter = fin; setTimeout(() => { if (pvAfter === fin) { pvAfter = null; fin(); } }, 700);
+    try { history.go(-n); } catch (e) { pvAfter = null; fin(); }
+  } else fin();
+}
+function pvBack() { const st = history.state; if (st && st.pv && (st.d || 0) > 0) { try { history.back(); } catch (e) { leavePV(); } } else leavePV(); }
+function goCat(c) {
+  if (c === '') { if (catPushed) { catPushed = false; try { history.back(); } catch (er) {} } cat = ''; }
+  else { cat = c; if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } }
+  renderChips(); renderGrid(); window.scrollTo(0, 0);
+}
+function openProduct(id, mode) {
   const p = byId[id]; if (!p) return;
+  const fromSheet = sheetOpen; if (fromSheet) closeSheet(true);
+  mode = mode || 'push';
+  try {
+    const url = '#p=' + id;
+    if (mode === 'none') { /* رجوع/تقدّم من المتصفح: الحالة متظبطة */ }
+    else if (mode === 'replace' && pvOpen && !fromSheet) history.replaceState({pv: id, d: pvD, direct: pvDirect}, '', url);
+    else if (!pvOpen) { pvD = 1; pvDirect = false; (fromSheet ? history.replaceState : history.pushState).call(history, {pv: id, d: 1}, '', url); }
+    else {
+      if (!fromSheet) history.replaceState({pv: curId, d: pvD, direct: pvDirect, st: $('#pv').scrollTop}, '');
+      pvD++; pvDirect = false; (fromSheet ? history.replaceState : history.pushState).call(history, {pv: id, d: pvD}, '', url);
+    }
+  } catch (e) {}
   curId = id;
   track('product/' + id, p.n);
   p.v.sort((a, b) => {
@@ -519,20 +578,27 @@ function openProduct(id) {
   const sizes = p.v.some(v => v.l), dp = descParts(p);
   const ni = navIds.indexOf(id), hasNav = ni >= 0 && navIds.length > 1;
   const navHtml = hasNav ? '<button class="nv prev" data-nav="-1" aria-label="السابق"' + (ni === 0 ? ' disabled' : '') + '>‹</button><button class="nv next" data-nav="1" aria-label="التالي"' + (ni === navIds.length - 1 ? ' disabled' : '') + '>›</button><span class="nvc">' + (ni + 1) + ' من ' + navIds.length + '</span>' : '';
-  const backP = navBack.length && byId[navBack[navBack.length - 1]] ? '<button class="backp" id="backp">↩ رجوع: ' + esc(byId[navBack[navBack.length - 1]].n) + '</button>' : '';
-  openSheet(backP + '<div class="bigbox"><img id="bigimg" alt="" src="' + imgUrl(p, 't') + '">' + navHtml + '<button class="ib" id="fvb" aria-label="المفضلة">' + (favs.has(p.id) ? '❤️' : '🤍') + '</button><button class="ib ib2" id="shr" aria-label="مشاركة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></button></div><div class="gal" id="gal"></div><h2>' + esc(p.n) + '</h2>' +
+  const crumbs = '<nav class="crumbs"><button class="cr" data-cr="">الرئيسية</button><i>‹</i>' + (p.g ? '<button class="cr" data-cr="' + esc(p.g) + '">' + esc(p.g) + '</button><i>‹</i>' : '') + '<b>' + esc(p.n) + '</b></nav>';
+  const el = $('#pv');
+  el.innerHTML = '<div class="pvbar"><button class="bk" id="pvb" aria-label="رجوع">→</button><div class="pvt">' + esc(CFG.store || '') + '</div><button class="bk" id="pvh" aria-label="الرئيسية">🏠</button></div>' +
+    '<div class="pvw">' + crumbs + '<div class="pvg"><div class="pvimg"><div class="bigbox"><img id="bigimg" alt="" src="' + imgUrl(p, 't') + '">' + navHtml + '<button class="ib" id="fvb" aria-label="المفضلة">' + (favs.has(p.id) ? '❤️' : '🤍') + '</button><button class="ib ib2" id="shr" aria-label="مشاركة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></button></div><div class="gal" id="gal"></div></div>' +
+    '<div class="pvinfo"><h2>' + esc(p.n) + '</h2>' +
     '<div class="prow">' + (CFG.show_price ? '<div id="dprice" class="pr big"></div>' : '') + '<div id="dstock"></div></div>' +
     (dp.gen ? '<div class="pd">' + esc(dp.gen) + '</div>' : '') +
     (sizes ? '<div class="sec">📏 اختر المقاس / الخيار</div><div class="sizes" id="sizes"></div>' : '') +
     (dp.has ? '<div class="pd sn" id="sznote" style="display:none"></div>' : '') +
     '<div class="arow"><div class="stp"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div><button class="btn main" id="add">🛒 أضف للطلب</button></div>' +
-    '<div class="plink"><input id="plk" readonly value="' + esc(productUrl(p)) + '" aria-label="رابط المنتج" onclick="this.select()"><button id="plc">📋 نسخ الرابط</button></div><div id="rel"></div>');
-  $('#panel').scrollTop = 0;
+    (CFG.banner ? '<div class="pvnote">' + esc(CFG.banner) + '</div>' : '') +
+    (CFG.whatsapp ? '<button class="askb" id="ask">💬 اسأل عن المنتج على واتساب</button>' : '') +
+    '<div class="plink"><input id="plk" readonly value="' + esc(productUrl(p)) + '" aria-label="رابط المنتج" onclick="this.select()"><button id="plc">📋 نسخ الرابط</button></div></div></div><div id="rel"></div></div>';
+  el.classList.add('on'); el.scrollTop = 0;
+  document.body.style.overflow = 'hidden'; pvOpen = true;
+  document.title = p.n + ' | ' + (CFG.store || baseTitle);
   $('#rel').innerHTML = relatedHtml(p); wireStrips($('#rel')); wireGallery(p);
   const bb = $('.bigbox'); let sx = 0, sy = 0, skip = false;   /* سحب الصورة يمين/شمال للتنقل */
   bb.addEventListener('touchstart', e => { skip = !!e.target.closest('video'); sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
   bb.addEventListener('touchend', e => { if (skip) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) navStep(dx < 0 ? 1 : -1); }, {passive: true});
-  const big = new Image(); big.onload = () => { const el = $('#bigimg'); if (el) el.src = big.src; }; big.src = imgUrl(p, 'm');
+  const big = new Image(); big.onload = () => { const im = $('#bigimg'); if (im && curId === id) im.src = big.src; }; big.src = imgUrl(p, 'm');
   const maxQ = () => CFG.limit_to_stock ? Math.floor(p.v[sel].q) : 999;
   function refresh() {
     const v = p.v[sel], s = stock(v.q);
@@ -545,16 +611,19 @@ function openProduct(id) {
     const sz = $('#sizes');
     if (sz) sz.innerHTML = p.v.map((x, i) => '<button class="sz' + (i === sel ? ' on' : '') + (x.q < 1 ? ' out' : '') + '" data-i="' + i + '">' + esc(x.l || 'افتراضي') + (CFG.show_qty === false ? '' : ' · ' + fmt(x.q)) + '</button>').join('');
   }
-  $('#panel').onclick = e => {
+  el.onclick = e => {
+    const cr = e.target.closest('.cr'); if (cr) { const c = cr.dataset.cr; leavePV(() => goCat(c)); return; }
     const qa = e.target.closest('.qa'); if (qa) { quickAdd(+qa.dataset.q); return; }
     const mn = e.target.closest('.mini'); if (mn) { openRelated(+mn.dataset.r); return; }
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'pvb') { pvBack(); return; }
+    if (b.id === 'pvh') { leavePV(() => goCat('')); return; }
     if (b.dataset.nav) { navStep(+b.dataset.nav); return; }
-    if (b.id === 'backp') { const bid = navBack.pop(); if (bid) openProduct(bid); return; }
     if (b.classList.contains('sz')) { sel = +b.dataset.i; refresh(); }
     else if (b.id === 'qm') { qty = Math.max(1, qty - 1); refresh(); }
     else if (b.id === 'qp') { qty = Math.min(Math.max(1, maxQ()), qty + 1); refresh(); }
     else if (b.id === 'shr') { shareProduct(p); }
+    else if (b.id === 'ask') { track('ask/' + p.id, p.n); window.open('https://wa.me/' + String(CFG.whatsapp).replace(/\D/g, '') + '?text=' + encodeURIComponent('استفسار عن: ' + p.n + '\n' + productUrl(p)), '_blank'); }
     else if (b.id === 'plc') {
       const inp = $('#plk'), ok = () => toast('✔ اتنسخ رابط المنتج'); track('copylink/' + p.id, p.n);
       (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(inp.value) : Promise.reject()).then(ok).catch(() => { inp.select(); try { document.execCommand('copy'); ok(); } catch (er) { toast('انسخ الرابط من الخانة'); } });
@@ -563,7 +632,7 @@ function openProduct(id) {
     else if (b.id === 'add') {
       const v = p.v[sel], ex = cart.find(l => l.id === p.id && l.l === v.l), cap = maxQ();
       if (ex) ex.q = Math.min(cap, ex.q + qty); else cart.push({id: p.id, l: v.l, q: qty, n: p.n, p: v.p, o: v.o > v.p ? v.o : 0, w: p.w});
-      saveCart(); track('add/' + p.id, p.n); toast('✔ اتضاف للطلب'); closeSheet();
+      saveCart(); track('add/' + p.id, p.n); toast('✔ اتضاف للطلب');
     }
   };
   refresh();
@@ -578,7 +647,10 @@ async function shareProduct(p) {
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('✔ اتنسخ رابط المنتج'); }
   catch (e) { window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank'); }
 }
-function openFromHash() { const m = /#p=(\d+)/.exec(location.hash); if (m && byId[+m[1]]) openFromList(+m[1]); }
+function openFromHash() {
+  const m = /#p=(\d+)/.exec(location.hash);
+  if (m && byId[+m[1]]) { navIds = curList.map(p => p.id); navBack = []; pvD = 0; pvDirect = true; try { history.replaceState({pv: +m[1], d: 0, direct: true}, ''); } catch (e) {} openProduct(+m[1], 'none'); }
+}
 
 /* ---------- التصفية (المقاس + السعر) ---------- */
 const PRICE_RANGES = [{label: 'أقل من 50 ج', min: 0, max: 50}, {label: '50 – 150 ج', min: 50, max: 150}, {label: '150 – 500 ج', min: 150, max: 500}, {label: '500 – 1000 ج', min: 500, max: 1000}, {label: 'أكتر من 1000 ج', min: 1000, max: Infinity}];
@@ -914,7 +986,17 @@ $('#ov').addEventListener('click', () => closeSheet());
 $('#offline').addEventListener('click', prefetchAll);
 window.addEventListener('popstate', e => {
   if (sheetOpen) { closeSheet(true); return; }
+  if (pvAfter) { const f = pvAfter; pvAfter = null; f(); return; }
+  const st = e.state;
+  if (st && st.pv && byId[st.pv]) { pvD = st.d || 0; pvDirect = !!st.direct; openProduct(st.pv, 'none'); if (st.st) $('#pv').scrollTop = st.st; return; }
+  if (pvOpen) closePV();
   if (catPushed && !(e.state && (e.state.cat || e.state.sheet))) { catPushed = false; cat = ''; renderChips(); renderGrid(); }
+});
+window.addEventListener('hashchange', () => {   /* لينك منتج اتكتب/اتلصق في نفس التاب */
+  const st = history.state, m = /#p=(\d+)/.exec(location.hash);
+  if (m && byId[+m[1]]) {
+    if (!pvOpen && !(st && st.pv)) { navIds = []; navBack = []; pvD = 0; pvDirect = true; try { history.replaceState({pv: +m[1], d: 0, direct: true}, ''); } catch (e) {} openProduct(+m[1], 'none'); }
+  } else if (pvOpen && !(st && st.pv)) closePV();
 });
 if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting) loadMore(); }, {rootMargin: '600px'}).observe($('#more'));
 /* ---------- تثبيت التطبيق ---------- */
