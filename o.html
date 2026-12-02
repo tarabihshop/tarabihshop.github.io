@@ -141,7 +141,7 @@ async function main() {
   const name = String(d.n || '').slice(0, 80), note = String(d.t || '').slice(0, 400);
   try { if (document.fonts) await Promise.all([document.fonts.load('400 26px Tajawal'), document.fonts.load('700 30px Tajawal')]); } catch (e) {}
   const imgs = {};
-  await Promise.all(Array.from(new Set(cart.map(l => l.id))).map(async id => { imgs[id] = await loadImg('t/' + id + '.jpg'); }));
+  await Promise.all(Array.from(new Set(cart.map(l => l.id))).map(async id => { const pr = byId[id]; imgs[id] = await loadImg(pr && pr.xm ? 'x/' + pr.xm + '-t.jpg' : 't/' + id + '.jpg'); }));
   const c = buildInvoice(name, note, imgs);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   $('#out').src = URL.createObjectURL(blob);

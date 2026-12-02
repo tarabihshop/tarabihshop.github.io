@@ -110,6 +110,20 @@ select.tool{display:block;min-width:0}
 .bigbox img{width:100%;height:100%;object-fit:contain}
 .bigbox video{width:100%;height:100%;object-fit:contain;background:#000;border-radius:12px}
 #home{display:none}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin:10px 0 2px}
+.cc{background:#fff;border-radius:16px;padding:10px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);cursor:pointer;display:flex;flex-direction:column}
+.cc:active{transform:scale(.985)}
+.cc h4{margin:0 0 8px;font-size:15px;line-height:1.35}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;align-content:start}
+.cg.n1{grid-template-columns:1fr}
+.ct{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ct img{width:100%;aspect-ratio:1/1;object-fit:contain;background:var(--field);border-radius:10px;opacity:0;transition:opacity .2s}
+.ct img.ok{opacity:1}
+.ct span{font-size:11px;line-height:1.35;height:30px;overflow:hidden;color:var(--ink)}
+.cl{margin-top:8px;color:var(--brand);font-weight:800;font-size:13px}
+.plink{display:flex;gap:6px;margin-top:10px}
+.plink input{flex:1;min-width:0;border:1px solid #D9DDE3;background:#fff;border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mut);direction:ltr;text-align:left;font-family:inherit}
+.plink button{border:0;background:#E5F1EE;color:var(--brand);font-weight:800;border-radius:10px;padding:8px 14px;font-size:13px;font-family:inherit}
 .hs{margin:6px 0 2px}
 .hh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px 0}
 .hh h3{margin:0;font-size:18px}
@@ -188,7 +202,7 @@ const $ = s => document.querySelector(s);
 const DEF = {store:'طرابيه', sub:'للأدوات المنزلية',
   banner:'🚚 يوجد توصيل داخل جمصة ولجميع المحافظات إن شاء الله', free_over:0,
   free_text:'🎉 توصيل مجاني داخل جمصة', hint_text:'🚚 ضيف {n} ج كمان ويبقى التوصيل مجاني داخل جمصة',
-  whatsapp:'', wa_link:'https://wa.me/message/NO6AHUKPPHO3L1', show_price:true, min_price:4, new_days:14,
+  whatsapp:'', wa_link:'https://wa.me/message/NO6AHUKPPHO3L1', show_price:true, min_price:4, cheap_max:35, home_tile_items:4, new_days:14,
   low_stock:5, limit_to_stock:true, notice:'', offers_first:true, show_qty:true, product_pages:true, facebook:'https://www.facebook.com/profile.php?id=100063736136581', address:'مصيف جمصة بجوار الموقف - محافظة الدقهلية - مصر', map_url:'https://www.google.com/maps?cid=11918568351017186081'};
 let CFG = Object.assign({}, DEF), P = [], byId = {}, cart = [], cat = '', q = '', size = '', prange = null, shown = 0, curList = [], sortMode = '';
 const PAGE = 60;
@@ -250,7 +264,7 @@ function norm(raw) {
     return Object.assign({}, p, {v: v, q: v.reduce((a, x) => a + x.q, 0), key: ar((p.n || '') + ' ' + (p.c || '') + ' ' + (p.g || '') + ' ' + v.map(x => x.l || '').join(' ')), isNew: isNew(p.cd), off: disc > 0, disc: disc});
   }).filter(Boolean).sort((a, b) => (CFG.offers_first ? (b.off - a.off) : 0) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
 }
-const imgUrl = (p, k) => k + '/' + p.id + '.jpg?v=' + h(p.w);
+const imgUrl = (p, k) => { const q = byId[p.id] || p; return q.xm && (k === 't' || k === 'm') ? 'x/' + q.xm + '-' + k + '.jpg' : k + '/' + p.id + '.jpg?v=' + h(p.w); };
 
 /* ---------- الشبكة ---------- */
 function badge(p) {
@@ -268,29 +282,51 @@ function card(p) {
 /* ---------- الصفحة الرئيسية بالأقسام ---------- */
 let catPushed = false;
 const SEC_TITLE = {__offers__: '🔥 العروض', __top__: '🏆 الأكثر مبيعًا'};
+const STRIPS = {__offers__: 1, __top__: 1};
+const cheapMax = () => +CFG.cheap_max || 35;
+const titleOf = key => key === '__u35__' ? '💰 أقل من ' + cheapMax() + ' جنيه' : SEC_TITLE[key] || key;
 function secProducts(key) {
   const base = P.filter(p => p.q > 0);
   if (key === '__offers__') return base.filter(p => p.off).sort((a, b) => b.disc - a.disc);
   if (key === '__top__') return base.filter(p => p.bs).sort((a, b) => a.bs - b.bs);
-  return base.filter(p => p.g === key).sort((a, b) => (a.bs || 9999) - (b.bs || 9999) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
+  const l = key === '__u35__' ? base.filter(p => minPrice(p) <= cheapMax()) : base.filter(p => p.g === key);
+  return l.sort((a, b) => (a.bs || 9999) - (b.bs || 9999) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
 }
 function homeSpecs() {
   if (Array.isArray(CFG.home_sections) && CFG.home_sections.length) return CFG.home_sections.map(x => typeof x === 'string' ? {g: x} : x).filter(x => x && x.g);
   const cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
-  return ['__offers__', '__top__'].concat(Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])).map(g => ({g: g}));
+  const ord = Array.isArray(CFG.cat_order) ? CFG.cat_order : [], rk = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
+  return ['__offers__', '__top__', '__u35__'].concat(Object.keys(cnt).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a])).map(g => ({g: g}));
+}
+function tileItems(key, all) {
+  const n = Math.max(1, +CFG.home_tile_items || 4), cv = (CFG.covers && CFG.covers[key]) || [], res = [], seen = {};
+  cv.forEach(id => { const x = byId[id]; if (x && x.q > 0 && !seen[id] && res.length < n) { seen[id] = 1; res.push(x); } });
+  all.forEach(x => { if (res.length < n && !seen[x.id]) { seen[x.id] = 1; res.push(x); } });
+  return res;
 }
 function homeSections() {
   const n0 = +CFG.home_count || 10, res = [];
   homeSpecs().forEach(sp => {
     const all = secProducts(sp.g); if (all.length < 2) return;
-    res.push({g: sp.g, title: sp.title || SEC_TITLE[sp.g] || sp.g, total: all.length, list: all.slice(0, +sp.n || n0)});
+    const strip = !!STRIPS[sp.g];
+    res.push({g: sp.g, kind: strip ? 'strip' : 'card', title: sp.title || titleOf(sp.g), total: all.length,
+      list: strip ? all.slice(0, +sp.n || n0) : [], tiles: strip ? [] : tileItems(sp.g, all)});
   });
   return res.slice(0, +CFG.home_max || 14);
 }
+const cardHtml = sc => '<div class="cc" data-c="' + esc(sc.g) + '"><h4>' + esc(sc.title) + '</h4><div class="cg n' + Math.min(sc.tiles.length, 4) + '">' +
+  sc.tiles.map(x => '<div class="ct"><img loading="lazy" alt="" src="' + imgUrl(x, 't') + '" onload="this.className=\'ok\'" onerror="this.style.display=\'none\'"><span>' + esc(x.n) + '</span></div>').join('') +
+  '</div><span class="cl">عرض الكل (' + sc.total + ') ›</span></div>';
 function renderHome(secs) {
-  const el = $('#home');
-  el.innerHTML = secs.map(sc => '<section class="hs"><div class="hh"><h3>' + esc(sc.title) + '</h3><button class="hm" data-c="' + esc(sc.g) + '">عرض الكل (' + sc.total + ') ›</button></div>' + stripHtml(sc.list) + '</section>').join('') +
-    '<button class="hsall" data-c="__all__">📦 عرض كل المنتجات (' + P.length + ')</button>';
+  const el = $('#home'); let html = '', cards = '';
+  const flush = () => { if (cards) { html += '<div class="cgrid">' + cards + '</div>'; cards = ''; } };
+  secs.forEach(sc => {
+    if (sc.kind === 'card') { cards += cardHtml(sc); return; }
+    flush();
+    html += '<section class="hs"><div class="hh"><h3>' + esc(sc.title) + '</h3><button class="hm" data-c="' + esc(sc.g) + '">عرض الكل (' + sc.total + ') ›</button></div>' + stripHtml(sc.list) + '</section>';
+  });
+  flush();
+  el.innerHTML = html + '<button class="hsall" data-c="__all__">📦 عرض كل المنتجات (' + P.length + ')</button>';
   wireStrips(el);
 }
 function renderGrid() {
@@ -304,7 +340,7 @@ function renderGrid() {
     $('#empty').style.display = 'none';
     return;
   }
-  curList = P.filter(p => (!cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : p.g === cat)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
+  curList = P.filter(p => (!cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : cat === '__u35__' ? minPrice(p) <= cheapMax() : p.g === cat)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
   if (sortMode) {
     const mp = p => Math.min.apply(null, p.v.map(x => x.p));
     curList.sort(sortMode === 'low' ? (a, b) => mp(a) - mp(b) : sortMode === 'high' ? (a, b) => mp(b) - mp(a) : sortMode === 'top' ? (a, b) => (a.bs || 9999) - (b.bs || 9999) : (a, b) => String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
@@ -350,10 +386,10 @@ function nudgeChips() {  /* حركة صغيرة مرة في الجلسة تنب�
   setTimeout(() => el.scrollTo({left: 0, behavior: 'smooth'}), 750);
 }
 function renderChips() {
-  const quick = (CFG.home === false ? [''] : ['', '__all__']).concat(favN() ? ['__fav__'] : [], P.some(p => p.bs) ? ['__top__'] : [], P.some(p => p.off) ? ['__offers__'] : []);
+  const quick = (CFG.home === false ? [''] : ['', '__all__']).concat(favN() ? ['__fav__'] : [], P.some(p => p.bs) ? ['__top__'] : [], P.some(p => p.off) ? ['__offers__'] : [], P.some(p => p.q > 0 && minPrice(p) <= cheapMax()) ? ['__u35__'] : []);
   const groups = Array.from(new Set(P.map(p => p.g).filter(Boolean))).sort();
   if (quick.indexOf(cat) < 0 && groups.indexOf(cat) < 0) cat = '';
-  const lab = c => c === '__fav__' ? '❤️ المفضلة (' + favN() + ')' : c === '__top__' ? '🏆 الأكثر مبيعًا' : c === '__offers__' ? '🔥 العروض' : c === '__all__' ? 'كل المنتجات' : c ? esc(c) : (CFG.home === false ? 'الكل' : '🏠 الرئيسية');
+  const lab = c => c === '__fav__' ? '❤️ المفضلة (' + favN() + ')' : c === '__top__' ? '🏆 الأكثر مبيعًا' : c === '__offers__' ? '🔥 العروض' : c === '__all__' ? 'كل المنتجات' : c === '__u35__' ? '💰 أقل من ' + cheapMax() + ' جنيه' : c ? esc(c) : (CFG.home === false ? 'الكل' : '🏠 الرئيسية');
   const btn = c => '<button class="chip-c' + (c === cat ? ' on' : '') + '" data-c="' + esc(c) + '">' + lab(c) + '</button>';
   const sl = $('#chips').scrollLeft;
   $('#qchips').innerHTML = quick.map(btn).join('');
@@ -483,7 +519,8 @@ function openProduct(id) {
     (dp.gen ? '<div class="pd">' + esc(dp.gen) + '</div>' : '') +
     (sizes ? '<div class="sec">📏 اختر المقاس / الخيار</div><div class="sizes" id="sizes"></div>' : '') +
     (dp.has ? '<div class="pd sn" id="sznote" style="display:none"></div>' : '') +
-    '<div class="arow"><div class="stp"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div><button class="btn main" id="add">🛒 أضف للطلب</button></div><div id="rel"></div>');
+    '<div class="arow"><div class="stp"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div><button class="btn main" id="add">🛒 أضف للطلب</button></div>' +
+    '<div class="plink"><input id="plk" readonly value="' + esc(productUrl(p)) + '" aria-label="رابط المنتج" onclick="this.select()"><button id="plc">📋 نسخ الرابط</button></div><div id="rel"></div>');
   $('#panel').scrollTop = 0;
   $('#rel').innerHTML = relatedHtml(p); wireStrips($('#rel')); wireGallery(p);
   const bb = $('.bigbox'); let sx = 0, sy = 0, skip = false;   /* سحب الصورة يمين/شمال للتنقل */
@@ -512,6 +549,10 @@ function openProduct(id) {
     else if (b.id === 'qm') { qty = Math.max(1, qty - 1); refresh(); }
     else if (b.id === 'qp') { qty = Math.min(Math.max(1, maxQ()), qty + 1); refresh(); }
     else if (b.id === 'shr') { shareProduct(p); }
+    else if (b.id === 'plc') {
+      const inp = $('#plk'), ok = () => toast('✔ اتنسخ رابط المنتج'); track('copylink/' + p.id, p.n);
+      (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(inp.value) : Promise.reject()).then(ok).catch(() => { inp.select(); try { document.execCommand('copy'); ok(); } catch (er) { toast('انسخ الرابط من الخانة'); } });
+    }
     else if (b.id === 'fvb') { toggleFav(p.id); b.textContent = favs.has(p.id) ? '❤️' : '🤍'; }
     else if (b.id === 'add') {
       const v = p.v[sel], ex = cart.find(l => l.id === p.id && l.l === v.l), cap = maxQ();
@@ -522,9 +563,10 @@ function openProduct(id) {
   refresh();
 }
 
+const productUrl = p => CFG.product_pages === false ? location.origin + location.pathname + '#p=' + p.id : new URL('p/' + p.id + '.html', location.href.split('#')[0]).href;
 async function shareProduct(p) {
   track('share/' + p.id, p.n);
-  const url = CFG.product_pages === false ? location.origin + location.pathname + '#p=' + p.id : new URL('p/' + p.id + '.html', location.href.split('#')[0]).href;
+  const url = productUrl(p);
   const text = p.n + (CFG.show_price ? ' - ' + priceText(p) : '');
   if (navigator.share) { try { await navigator.share({title: CFG.store, text: text, url: url}); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('✔ اتنسخ رابط المنتج'); }
