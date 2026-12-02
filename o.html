@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E6B5C">
+<title>فاتورة الطلب - طرابيه</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tajawal,"Segoe UI",Tahoma,Arial,sans-serif;background:#F6F4EF;color:#1F2937}
+header{background:#0E6B5C;color:#fff;padding:14px;font-weight:800;font-size:18px;text-align:center}
+main{max-width:640px;margin:0 auto;padding:14px}
+#msg{text-align:center;color:#6B7280;padding:30px 10px}
+#warn{display:none;background:#FEF3C7;color:#92400E;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px;line-height:1.7}
+#out{display:none;width:100%;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.row{display:none;gap:10px;margin-top:14px}
+.row button{flex:1;border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;background:#0E6B5C;color:#fff}
+.row button.alt{background:#E5F1EE;color:#0E6B5C}
+</style>
+</head>
+<body>
+<header>🧾 فاتورة الطلب</header>
+<main>
+  <div id="msg">⏳ بنجهّز الفاتورة...</div>
+  <div id="warn"></div>
+  <img id="out" alt="فاتورة الطلب">
+  <div class="row" id="row"><button id="save">💾 حفظ كصورة</button><button class="alt" id="share">📲 مشاركة</button></div>
+</main>
+<script>
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const DEF = {store: 'طرابيه', sub: 'للأدوات المنزلية', show_price: true, free_over: 0, free_text: '', address: ''};
+let CFG = Object.assign({}, DEF), cart = [];
+const fmt = n => { const r = Math.round(n * 10) / 10; return r % 1 === 0 ? String(Math.round(r)) : r.toFixed(1); };
+const count = () => cart.reduce((a, l) => a + l.q, 0);
+const total = () => cart.reduce((a, l) => a + l.p * l.q, 0);
+const num = (v, d) => { v = Number(v); return isFinite(v) ? v : d; };
+
+function decode(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const bin = atob(str), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function getJson(url) {
+  try { const r = await fetch(url, {cache: 'no-cache'}); if (r.ok) return await r.json(); } catch (e) {}
+  return null;
+}
+
+function loadImg(src) {
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+}
+function buildInvoice(name, note, imgs) {
+  const W = 900, pad = 36, FONT = 'Tajawal,"Segoe UI",Tahoma,Arial,sans-serif';
+  const IMG = 120, GAP = 16; /* حجم صورة المنتج في الفاتورة */
+  function wrap(ctx, text, maxW) {
+    const words = String(text).split(/\s+/), lines = []; let cur = '';
+    words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
+    if (cur) lines.push(cur); return lines;
+  }
+  function paint(ctx, dry) {
+    const R = W - pad, L = pad; let y;
+    const T = (txt, x, yy, font, color, align) => { ctx.font = font; if (!dry) { ctx.fillStyle = color; ctx.textAlign = align || 'right'; ctx.fillText(txt, x, yy); } };
+    const bar = (yy, color, hh) => { if (!dry) { ctx.fillStyle = color; ctx.fillRect(L, yy, W - 2 * pad, hh); } };
+    ctx.direction = 'rtl'; ctx.textBaseline = 'alphabetic';
+    if (!dry) { ctx.fillStyle = '#0E6B5C'; ctx.fillRect(0, 0, W, 150); }
+    T(CFG.store, R, 72, 'bold 54px ' + FONT, '#fff');
+    T(CFG.sub + '  •  فاتورة طلب', R, 118, '26px ' + FONT, '#d6efe9');
+    y = 205;
+    const d = new Date();
+    T('التاريخ: ' + d.toLocaleDateString('ar-EG') + '  ' + d.toLocaleTimeString('ar-EG', {hour: '2-digit', minute: '2-digit'}), R, y, '26px ' + FONT, '#555'); y += 42;
+    if (name) { T('العميل: ' + name, R, y, 'bold 29px ' + FONT, '#111'); y += 46; }
+    y += 4; bar(y, '#e5e7eb', 3); y += 36;
+    cart.forEach((l, i) => {
+      ctx.font = 'bold 30px ' + FONT;
+      const TX = imgs ? R - IMG - GAP : R; /* حافة النص اليمنى (بعد الصورة) */
+      const ls = wrap(ctx, (i + 1) + ') ' + l.n, TX - L - 270), top = y;
+      if (imgs && !dry) {
+        const bx = R - IMG, by = top - 30;
+        ctx.fillStyle = '#EFEDE7'; ctx.fillRect(bx, by, IMG, IMG);
+        const im = imgs[l.id];
+        if (im) {
+          const sc = Math.min(IMG / im.width, IMG / im.height), iw = im.width * sc, ih = im.height * sc;
+          ctx.drawImage(im, bx + (IMG - iw) / 2, by + (IMG - ih) / 2, iw, ih);
+        }
+      }
+      ls.forEach(ln => { T(ln, TX, y, 'bold 30px ' + FONT, '#111'); y += 40; });
+      if (l.l) { T('المقاس: ' + l.l, TX, y, '25px ' + FONT, '#666'); y += 36; }
+      const nums = CFG.show_price && l.p > 0 ? (l.o > l.p ? '🔥 ' : '') + l.q + ' × ' + fmt(l.p) + ' = ' + fmt(l.q * l.p) + ' ج' : 'الكمية: ' + l.q;
+      T(nums, L, top + 30, 'bold 27px ' + FONT, '#0E6B5C', 'left');
+      if (imgs) y = Math.max(y, top - 30 + IMG + 6);
+      y += 12; bar(y, '#f0f0f0', 2); y += 32;
+    });
+    y += 4; T('إجمالي القطع: ' + count(), R, y, 'bold 30px ' + FONT, '#111'); y += 52;
+    if (CFG.show_price && total() > 0) { T('الإجمالي: ' + fmt(total()) + ' ج', R, y, 'bold 42px ' + FONT, '#0E6B5C'); y += 60; }
+    if (CFG.show_price && CFG.free_over > 0 && total() > CFG.free_over) { bar(y - 8, '#e8f5ee', 62); T(CFG.free_text, W / 2, y + 32, 'bold 28px ' + FONT, '#15803D', 'center'); y += 82; }
+    if (note) { ctx.font = '26px ' + FONT; wrap(ctx, '📝 ' + note, W - 2 * pad).forEach(ln => { T(ln, R, y, '26px ' + FONT, '#444'); y += 38; }); y += 6; }
+    T('شكراً لاختياركم ' + CFG.store + ' 💚', W / 2, y + 20, '26px ' + FONT, '#888', 'center');
+    if (CFG.address) { T('📍 ' + CFG.address, W / 2, y + 62, '23px ' + FONT, '#9CA3AF', 'center'); return y + 110; }
+    return y + 70;
+  }
+  const probe = document.createElement('canvas').getContext('2d');
+  const H = Math.ceil(paint(probe, true));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  paint(ctx, false); return c;
+}
+
+async function main() {
+  const msg = $('#msg');
+  const m = /[#&]o=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if (!m) { msg.textContent = 'اللينك ده مش مظبوط - اطلب من العميل يبعت الطلب تاني.'; return; }
+  let d;
+  try { d = decode(m[1]); } catch (e) { msg.textContent = 'مقدرتش أقرأ بيانات الطلب - اللينك ناقص أو اتقطع.'; return; }
+  if (!d || !Array.isArray(d.l) || !d.l.length) { msg.textContent = 'الطلب فاضي.'; return; }
+
+  const [app, catalog] = await Promise.all([getJson('app.json'), getJson('catalog.json')]);
+  if (app) CFG = Object.assign({}, DEF, app);
+  const byId = {};
+  (catalog || []).forEach(p => { byId[p.id] = p; });
+
+  const diffs = [];
+  cart = d.l.slice(0, 100).map(r => {
+    const id = num(r[0], 0), label = String(r[1] || '').slice(0, 60), q = Math.min(Math.max(num(r[2], 1), 1), 999);
+    const p = num(r[3], 0), o = num(r[4], 0), prod = byId[id];
+    let n = prod ? prod.n : 'منتج رقم ' + id;
+    if (prod) {
+      const v = (prod.v || []).find(x => (x.l || '') === label);
+      if (v && Math.abs(num(v.p, p) - p) > 0.005) diffs.push(n + ' (في الطلب ' + fmt(p) + ' ج - دلوقتي ' + fmt(num(v.p, p)) + ' ج)');
+    }
+    return {id: id, l: label, q: q, n: n, p: p, o: o};
+  });
+
+  const name = String(d.n || '').slice(0, 80), note = String(d.t || '').slice(0, 400);
+  try { if (document.fonts) await Promise.all([document.fonts.load('400 26px Tajawal'), document.fonts.load('700 30px Tajawal')]); } catch (e) {}
+  const imgs = {};
+  await Promise.all(Array.from(new Set(cart.map(l => l.id))).map(async id => { imgs[id] = await loadImg('t/' + id + '.jpg'); }));
+  const c = buildInvoice(name, note, imgs);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  $('#out').src = URL.createObjectURL(blob);
+  $('#out').style.display = 'block';
+  $('#row').style.display = 'flex';
+  msg.style.display = 'none';
+  if (diffs.length) { const w = $('#warn'); w.textContent = '⚠️ سعر بعض المنتجات اتغير من وقت الطلب: ' + diffs.join(' | '); w.style.display = 'block'; }
+
+  const file = new File([blob], 'فاتورة-طرابيه.png', {type: 'image/png'});
+  $('#save').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'فاتورة-طرابيه.png';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    $('#share').onclick = async () => { try { await navigator.share({files: [file]}); } catch (e) {} };
+  } else { $('#share').style.display = 'none'; }
+}
+main();
+})();
+</script>
+</body>
+</html>

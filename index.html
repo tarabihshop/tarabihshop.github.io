@@ -108,6 +108,12 @@ select.tool{display:block;min-width:0}
 .mn{font-size:12px;font-weight:700;margin-top:6px;line-height:1.4;height:34px;overflow:hidden}
 .mp{font-size:13px;color:var(--brand);font-weight:800;margin-top:4px}
 .bigbox img{width:100%;height:100%;object-fit:contain}
+.bigbox video{width:100%;height:100%;object-fit:contain;background:#000;border-radius:12px}
+.gal{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 2px;margin-top:6px}
+.gal button{flex:none;width:58px;height:58px;border:2px solid transparent;border-radius:12px;background:#fff;padding:2px;overflow:hidden}
+.gal button.on{border-color:var(--brand)}
+.gal img{width:100%;height:100%;object-fit:contain;border-radius:9px;display:block}
+.gal .pl{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:#1F2937;color:#fff;border-radius:9px;font-size:22px}
 h2{margin:12px 0 0;font-size:22px}
 .sec{font-weight:800;margin:16px 0 8px}
 
@@ -170,10 +176,10 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
 'use strict';
 const $ = s => document.querySelector(s);
 const DEF = {store:'طرابيه', sub:'للأدوات المنزلية',
-  banner:'🚚 توصيل مجاني لأي فاتورة أكتر من 600 جنيه داخل جمصة', free_over:600,
+  banner:'🚚 يوجد توصيل داخل جمصة ولجميع المحافظات إن شاء الله', free_over:0,
   free_text:'🎉 توصيل مجاني داخل جمصة', hint_text:'🚚 ضيف {n} ج كمان ويبقى التوصيل مجاني داخل جمصة',
   whatsapp:'', wa_link:'https://wa.me/message/NO6AHUKPPHO3L1', show_price:true, min_price:4, new_days:14,
-  low_stock:5, limit_to_stock:true, notice:'', offers_first:true, show_qty:true, product_pages:true, facebook:'https://www.facebook.com/profile.php?id=100063736136581', address:'مصيف جمصة بجوار الموقف - محافظة الدقهلية', map_url:'https://www.google.com/maps?cid=11918568351017186081'};
+  low_stock:5, limit_to_stock:true, notice:'', offers_first:true, show_qty:true, product_pages:true, facebook:'https://www.facebook.com/profile.php?id=100063736136581', address:'مصيف جمصة بجوار الموقف - محافظة الدقهلية - مصر', map_url:'https://www.google.com/maps?cid=11918568351017186081'};
 let CFG = Object.assign({}, DEF), P = [], byId = {}, cart = [], cat = '', q = '', size = '', prange = null, shown = 0, curList = [], sortMode = '';
 const PAGE = 60;
 const SIZE_RANGES = [
@@ -318,6 +324,7 @@ function openSheet(html) {
 }
 function closeSheet(fromPop) {
   navBack = [];
+  const bv = $('#bigvid'); if (bv) { try { bv.pause(); } catch (e) {} }
   $('#sheet').classList.remove('on'); document.body.style.overflow = '';
   if (sheetOpen) { sheetOpen = false; if (!fromPop) { try { history.back(); } catch (e) {} } }
 }
@@ -366,6 +373,33 @@ function navStep(d) {
   openProduct(navIds[j]);
 }
 
+const XU = f => 'x/' + f + '?v=' + h(f);
+function wireGallery(p) {
+  const g = $('#gal'); if (!g) return;
+  const xs = (p.x || []).filter(Boolean);
+  if (!xs.length) { g.remove(); return; }
+  const isVid = f => /\.(mp4|webm|mov)$/i.test(f);
+  const items = [{k: 'main'}].concat(xs.map(f => ({k: f, v: isVid(f)})));
+  g.innerHTML = items.map((it, i) => '<button data-g="' + i + '"' + (i ? '' : ' class="on"') + ' aria-label="' + (it.v ? 'فيديو' : 'صورة') + ' ' + (i + 1) + '">' +
+    (it.k === 'main' ? '<img alt="" src="' + imgUrl(p, 't') + '">' : it.v ? '<div class="pl">▶</div>' : '<img alt="" loading="lazy" src="' + XU(it.k) + '">') + '</button>').join('');
+  g.onclick = e => {
+    const b = e.target.closest('button[data-g]'); if (!b) return;
+    const it = items[+b.dataset.g], box = $('.bigbox'), im = $('#bigimg');
+    if (!it || !box || !im) return;
+    g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    const old = $('#bigvid'); if (old) old.remove();
+    if (it.v) {
+      im.style.display = 'none';
+      const v = document.createElement('video');
+      v.id = 'bigvid'; v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = XU(it.k);
+      box.insertBefore(v, box.firstChild);
+      track('video/' + p.id, p.n);
+    } else {
+      im.style.display = '';
+      im.src = it.k === 'main' ? imgUrl(p, 'm') : XU(it.k);
+    }
+  };
+}
 function openProduct(id) {
   const p = byId[id]; if (!p) return;
   curId = id;
@@ -385,15 +419,15 @@ function openProduct(id) {
   const ni = navIds.indexOf(id), hasNav = ni >= 0 && navIds.length > 1;
   const navHtml = hasNav ? '<button class="nv prev" data-nav="-1" aria-label="السابق"' + (ni === 0 ? ' disabled' : '') + '>‹</button><button class="nv next" data-nav="1" aria-label="التالي"' + (ni === navIds.length - 1 ? ' disabled' : '') + '>›</button><span class="nvc">' + (ni + 1) + ' من ' + navIds.length + '</span>' : '';
   const backP = navBack.length && byId[navBack[navBack.length - 1]] ? '<button class="backp" id="backp">↩ رجوع: ' + esc(byId[navBack[navBack.length - 1]].n) + '</button>' : '';
-  openSheet(backP + '<div class="bigbox"><img id="bigimg" alt="" src="' + imgUrl(p, 't') + '">' + navHtml + '<button class="ib" id="fvb" aria-label="المفضلة">' + (favs.has(p.id) ? '❤️' : '🤍') + '</button><button class="ib ib2" id="shr" aria-label="مشاركة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></button></div><h2>' + esc(p.n) + '</h2>' +
+  openSheet(backP + '<div class="bigbox"><img id="bigimg" alt="" src="' + imgUrl(p, 't') + '">' + navHtml + '<button class="ib" id="fvb" aria-label="المفضلة">' + (favs.has(p.id) ? '❤️' : '🤍') + '</button><button class="ib ib2" id="shr" aria-label="مشاركة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></button></div><div class="gal" id="gal"></div><h2>' + esc(p.n) + '</h2>' +
     '<div class="prow">' + (CFG.show_price ? '<div id="dprice" class="pr big"></div>' : '') + '<div id="dstock"></div></div>' +
     (sizes ? '<div class="sec">📏 اختر المقاس / الخيار</div><div class="sizes" id="sizes"></div>' : '') +
     '<div class="arow"><div class="stp"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div><button class="btn main" id="add">🛒 أضف للطلب</button></div><div id="rel"></div>');
   $('#panel').scrollTop = 0;
-  $('#rel').innerHTML = relatedHtml(p); wireStrips($('#rel'));
-  const bb = $('.bigbox'); let sx = 0, sy = 0;   /* سحب الصورة يمين/شمال للتنقل */
-  bb.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
-  bb.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) navStep(dx < 0 ? 1 : -1); }, {passive: true});
+  $('#rel').innerHTML = relatedHtml(p); wireStrips($('#rel')); wireGallery(p);
+  const bb = $('.bigbox'); let sx = 0, sy = 0, skip = false;   /* سحب الصورة يمين/شمال للتنقل */
+  bb.addEventListener('touchstart', e => { skip = !!e.target.closest('video'); sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+  bb.addEventListener('touchend', e => { if (skip) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) navStep(dx < 0 ? 1 : -1); }, {passive: true});
   const big = new Image(); big.onload = () => { const el = $('#bigimg'); if (el) el.src = big.src; }; big.src = imgUrl(p, 'm');
   const maxQ = () => CFG.limit_to_stock ? Math.floor(p.v[sel].q) : 999;
   function refresh() {
@@ -557,9 +591,18 @@ function openOrders() {
 /* ---------- الطلب ---------- */
 function deliveryMsg() {
   const t = total();
-  if (!CFG.show_price || t <= 0) return '';
+  if (!CFG.show_price || t <= 0 || !(CFG.free_over > 0)) return '';
   if (t > CFG.free_over) return CFG.free_text;
   return CFG.hint_text.replace('{n}', fmt(Math.floor(CFG.free_over - t) + 1));
+}
+function invoiceLink(name, note) {
+  try {
+    const d = {n: name || '', t: note || '', l: cart.map(l => [l.id, l.l || '', l.q, l.p, l.o > l.p ? l.o : 0])};
+    const bytes = new TextEncoder().encode(JSON.stringify(d));
+    let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+    const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return new URL('o.html', location.href.split('#')[0]).href + '#o=' + b64;
+  } catch (e) { return ''; }
 }
 function orderText(name, note) {
   let s = '🛒 طلب جديد - ' + CFG.store + ' ' + CFG.sub + '\n';
@@ -573,8 +616,10 @@ function orderText(name, note) {
   });
   s += '────────────\nإجمالي القطع: ' + count();
   if (CFG.show_price && total() > 0) s += '\n💰 الإجمالي: ' + fmt(total()) + ' ج';
-  if (CFG.show_price && total() > CFG.free_over) s += '\n' + CFG.free_text;
+  if (CFG.show_price && CFG.free_over > 0 && total() > CFG.free_over) s += '\n' + CFG.free_text;
   if (note) s += '\n📝 ملاحظات: ' + note;
+  const lk = invoiceLink(name, note);
+  if (lk) s += '\n🧾 الفاتورة: ' + lk;
   return s;
 }
 function renderInfo() {
@@ -606,7 +651,7 @@ function totalsHtml() {
 }
 function openCart() {
   openSheet('<h2 style="margin-top:4px">🛒 طلبك</h2><div style="margin-top:10px" id="lines"></div><div id="tots"></div><div id="csug"></div>' +
-    '<button class="btn wa" id="sendtxt">📲 إرسال الطلب على واتساب</button><button class="btn img" id="sendimg">🖼️ إرسال الفاتورة كصورة</button><button class="btn del" id="clear">🗑️ مسح الطلب</button>');
+    '<button class="btn wa" id="sendtxt">📲 إرسال الطلب على واتساب</button><button class="btn del" id="clear">🗑️ مسح الطلب</button>');
   const redraw = () => { $('#lines').innerHTML = linesHtml(); $('#tots').innerHTML = totalsHtml(); $('#csug').innerHTML = cartSuggestHtml(); wireStrips($('#csug')); };
   const vals = () => ['', ''];
   $('#panel').onclick = e => {
@@ -619,7 +664,7 @@ function openCart() {
     else if (b.dataset.a === 'r') { cart.splice(i, 1); saveCart(); redraw(); }
     else if (b.id === 'clear') { if (confirm('تمسح الطلب كله؟')) { cart = []; saveCart(); redraw(); } }
     else if (b.id === 'sendtxt') { if (!cart.length) return toast('الطلب فاضي'); const v = vals(); saveOrder(v[0]); track('order/text', 'طلب نصي'); window.open(waLink(orderText(v[0], v[1])), '_blank'); }
-    else if (b.id === 'sendimg') { if (!cart.length) return toast('الطلب فاضي'); const v = vals(); saveOrder(v[0]); track('order/image', 'طلب بصورة'); shareInvoice(v[0], v[1]); }
+   
   };
   redraw();
 }
@@ -668,7 +713,7 @@ function buildInvoice(name, note, imgs) {
     });
     y += 4; T('إجمالي القطع: ' + count(), R, y, 'bold 30px ' + FONT, '#111'); y += 52;
     if (CFG.show_price && total() > 0) { T('الإجمالي: ' + fmt(total()) + ' ج', R, y, 'bold 42px ' + FONT, '#0E6B5C'); y += 60; }
-    if (CFG.show_price && total() > CFG.free_over) { bar(y - 8, '#e8f5ee', 62); T(CFG.free_text, W / 2, y + 32, 'bold 28px ' + FONT, '#15803D', 'center'); y += 82; }
+    if (CFG.show_price && CFG.free_over > 0 && total() > CFG.free_over) { bar(y - 8, '#e8f5ee', 62); T(CFG.free_text, W / 2, y + 32, 'bold 28px ' + FONT, '#15803D', 'center'); y += 82; }
     if (note) { ctx.font = '26px ' + FONT; wrap(ctx, '📝 ' + note, W - 2 * pad).forEach(ln => { T(ln, R, y, '26px ' + FONT, '#444'); y += 38; }); y += 6; }
     T('شكراً لاختياركم ' + CFG.store + ' 💚', W / 2, y + 20, '26px ' + FONT, '#888', 'center');
     if (CFG.address) { T('📍 ' + CFG.address, W / 2, y + 62, '23px ' + FONT, '#9CA3AF', 'center'); return y + 110; }
