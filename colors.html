@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E6B5C">
+<title>ألوان الفئات - طرابيه</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#F4F5F7;color:#1F2937;line-height:1.6}
+header{background:#0E6B5C;color:#fff;padding:14px;font-weight:800;font-size:18px;text-align:center}
+main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
+.help{background:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.help ol{margin:6px 0 0;padding-inline-start:20px}
+#msg{text-align:center;color:#6B7280;padding:24px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;background:#fff;border-radius:14px;padding:12px 14px;margin-top:10px;box-shadow:0 1px 2px rgba(16,24,40,.08);border:1px solid #ECEEF1}
+.nm{display:flex;flex-direction:column;min-width:130px}
+.nm small{color:#6B7280;font-size:12px}
+.pal{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dot{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #CBD2D9;cursor:pointer;padding:0}
+.pick{width:34px;height:30px;border:0;padding:0;background:none;cursor:pointer}
+.auto{border:0;background:#E5F1EE;color:#0E6B5C;font-weight:800;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:13px;cursor:pointer}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.1);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.bar button{border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;background:#0E6B5C;color:#fff}
+.bar button.alt{background:#E5F1EE;color:#0E6B5C}
+textarea{width:100%;min-height:120px;margin-top:14px;border:1px solid #D9DDE3;border-radius:12px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px;direction:ltr;text-align:left}
+</style>
+</head>
+<body>
+<header>🎨 ألوان مربعات الفئات</header>
+<main>
+  <div class="help"><b>إزاي تستخدمها:</b>
+    <ol>
+      <li>اختار لون لأي فئة بالضغط على الدواير (أو على المربع الصغير لأي لون تحبه). الفئة اللي تسيبها «تلقائي» بتاخد لون هادي لوحدها.</li>
+      <li>اضغط <b>تنزيل الملف</b> وهينزل ملف اسمه <b>cat_colors.json</b>.</li>
+      <li>حط الملف في فولدر <b>web</b> (بدل القديم) وشغّل <b>run_publish.bat</b>.</li>
+    </ol>
+    <div style="margin-top:6px;color:#6B7280;font-size:13px">الأحسن الألوان الفاتحة، عشان الكتابة تفضل واضحة.</div>
+  </div>
+  <div id="msg">⏳ بنحمّل الفئات...</div>
+  <div id="list"></div>
+  <textarea id="out" readonly aria-label="محتوى الملف"></textarea>
+</main>
+<div class="bar"><button id="dl">⬇️ تنزيل الملف</button><button class="alt" id="cp">📋 نسخ المحتوى</button><button class="alt" id="clr">↺ مسح كل الألوان</button></div>
+<script>
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const OK = v => typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|(rgb|hsl)a?\([0-9.,%\s\/]+\))$/.test(v.trim());
+const PRESETS = ['#E3F4EE', '#FDEBDD', '#E4F0FB', '#EEE9FB', '#FCE7EE', '#FFF4D6', '#E8F5E1', '#FFE9E0', '#E1F3F6', '#F3E5F5', '#EAF2D7', '#E6ECF8'];
+const HELP = 'اكتب اسم الفئة بالظبط زي ما هو في الموقع، وقدامه اللون بصيغة #RRGGBB. الفئة اللي مش مكتوبة بتاخد لون تلقائي. مربع (أقل من 35 جنيه) اسمه __u35__. الأسهل: افتح colors.html من الموقع، اختار الألوان بالضغط، وانزّل الملف.';
+let cats = [], colors = {};
+const hex = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '';
+async function getJson(u) { try { const r = await fetch(u, {cache: 'no-cache'}); if (r.ok) return await r.json(); } catch (e) {} return null; }
+function json() { const o = {_help: HELP}; Object.keys(colors).sort().forEach(k => { o[k] = colors[k]; }); return JSON.stringify(o, null, 2); }
+function paintRow(i) {
+  const row = document.querySelector('.row[data-i="' + i + '"]'); if (!row) return;
+  const k = cats[i].k, col = colors[k] || '';
+  row.style.background = col || '#fff';
+  row.querySelector('small').textContent = (col || 'تلقائي') + (cats[i].n ? ' • ' + cats[i].n + ' منتج' : '');
+  if (hex(col)) row.querySelector('.pick').value = col;
+  $('#out').value = json();
+}
+function render() {
+  $('#list').innerHTML = cats.map((c, i) => '<div class="row" data-i="' + i + '"><div class="nm"><b>' + esc(c.label) + '</b><small></small></div><div class="pal">' +
+    PRESETS.map(p => '<button class="dot" data-c="' + p + '" style="background:' + p + '" aria-label="' + p + '"></button>').join('') +
+    '<input type="color" class="pick" value="#ffffff" aria-label="لون آخر"><button class="auto">تلقائي</button></div></div>').join('');
+  cats.forEach((c, i) => paintRow(i));
+}
+function setColor(i, col) { const k = cats[i].k; if (col) colors[k] = col; else delete colors[k]; paintRow(i); }
+document.addEventListener('click', e => {
+  const row = e.target.closest('.row'); if (!row) return;
+  const i = +row.dataset.i;
+  if (e.target.closest('.dot')) setColor(i, e.target.closest('.dot').dataset.c);
+  else if (e.target.closest('.auto')) setColor(i, '');
+});
+document.addEventListener('input', e => { const p = e.target.closest('.pick'); if (p) setColor(+p.closest('.row').dataset.i, p.value.toUpperCase()); });
+$('#dl').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json()], {type: 'application/json'})); a.download = 'cat_colors.json';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('#cp').onclick = () => {
+  const ok = () => { $('#cp').textContent = '✔ اتنسخ'; setTimeout(() => { $('#cp').textContent = '📋 نسخ المحتوى'; }, 1500); };
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(json()) : Promise.reject()).then(ok).catch(() => { $('#out').select(); try { document.execCommand('copy'); ok(); } catch (e) {} });
+};
+$('#clr').onclick = () => { if (!Object.keys(colors).length || confirm('تمسح كل الألوان اللي اخترتها؟')) { colors = {}; cats.forEach((c, i) => paintRow(i)); } };
+(async function main() {
+  const [cat, cur] = await Promise.all([getJson('catalog.json'), getJson('cat_colors.json')]);
+  if (!cat) { $('#msg').textContent = 'مقدرتش أحمّل الكتالوج - افتح الصفحة من الموقع نفسه (مش من الملف على الجهاز).'; return; }
+  const cnt = {}; cat.forEach(p => { if (p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
+  cats = [{k: '__u35__', label: '💰 مربع «أقل من 35 جنيه»', n: 0}].concat(Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'ar')).map(g => ({k: g, label: g, n: cnt[g]})));
+  if (cur && typeof cur === 'object') Object.keys(cur).forEach(k => { if (k !== '_help' && OK(cur[k])) colors[k] = String(cur[k]).trim(); });
+  $('#msg').style.display = 'none'; render();
+})();
+})();
+</script>
+</body>
+</html>

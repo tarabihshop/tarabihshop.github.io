@@ -340,9 +340,10 @@ function homeSections() {
 const gcd = (x, y) => y ? gcd(y, x % y) : x;
 /* لون هادي مختلف لكل مربع فئة: ألوان موزّعة بالتساوي على دايرة الألوان (من غير الأصفر لأنه لمربع الأرخص)، والمربعات اللي جنب بعض بيبعدوا عن بعض */
 function tonesFor(keys) {
-  const n = keys.length, out = {__u35__: 'hsl(46,92%,90%)'}; if (!n) return out;
+  const n = keys.length, out = {__u35__: 'hsl(46,92%,90%)'}; if (!n) { if (okCol(CATCOL.__u35__)) out.__u35__ = CATCOL.__u35__.trim(); return out; }
   let step = Math.max(1, Math.round(n * 0.382)); while (gcd(step, n) !== 1) step++;
   keys.forEach((g, i) => { const slot = (i * step) % n, alt = slot % 2, hue = (90 + slot * 290 / n) % 360; out[g] = 'hsl(' + Math.round(hue) + ',' + (alt ? 50 : 60) + '%,' + (alt ? 91 : 93) + '%)'; });
+  keys.concat('__u35__').forEach(g => { if (okCol(CATCOL[g])) out[g] = CATCOL[g].trim(); });   /* اللون اللي اخترته بيغلب التلقائي */
   return out;
 }
 const cardHtml = (sc, tones) => '<div class="cc tn" style="background:' + ((tones || {})[sc.g] || '#fff') + '" data-c="' + esc(sc.g) + '"><h4>' + esc(sc.title) + '</h4><div class="cg n' + Math.min(sc.tiles.length, 4) + '">' +
@@ -935,6 +936,16 @@ async function loadCfg() {
   try { const r = await fetch('app.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); CFG = Object.assign({}, DEF, j); try { localStorage.setItem('tb_cfg', JSON.stringify(j)); } catch (e) {} return; } } catch (e) {}
   try { CFG = Object.assign({}, DEF, JSON.parse(localStorage.getItem('tb_cfg') || '{}')); } catch (e) {}
 }
+let CATCOL = {};   /* ألوان خلفية الفئات اللي إنت اخترتها (cat_colors.json) - اختياري */
+const okCol = v => typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|(rgb|hsl)a?\([0-9.,%\s\/]+\))$/.test(v.trim());
+async function loadColors() {
+  try {
+    const r = await fetch('cat_colors.json', {cache: 'no-cache'});
+    if (r.ok) { const j = await r.json(); if (j && typeof j === 'object' && !Array.isArray(j)) { CATCOL = j; try { localStorage.setItem('tb_colors', JSON.stringify(j)); } catch (e) {} return; } }
+    else if (r.status === 404) { CATCOL = {}; try { localStorage.removeItem('tb_colors'); } catch (e) {} return; }
+  } catch (e) {}
+  try { CATCOL = JSON.parse(localStorage.getItem('tb_colors') || '{}') || {}; } catch (e) { CATCOL = {}; }
+}
 async function prefetchAll() {
   const list = P.slice(), prog = $('#prog'); let done = 0;
   toast('بنحمّل الصور... سيب الصفحة مفتوحة');
@@ -944,7 +955,7 @@ async function prefetchAll() {
 }
 async function init() {
   $('#empty').style.display = 'block'; $('#empty').textContent = 'جاري تحميل المنتجات…';
-  await loadCfg(); applyCfg(); renderBar(); initStats(); renderHist(); renderInfo();
+  await Promise.all([loadCfg(), loadColors()]); applyCfg(); renderBar(); initStats(); renderHist(); renderInfo();
   try {
     const r = await fetch('catalog.json', {cache: 'no-cache'}); if (!r.ok) throw new Error('HTTP ' + r.status);
     P = norm(await r.json()); byId = {}; P.forEach(p => byId[p.id] = p);
