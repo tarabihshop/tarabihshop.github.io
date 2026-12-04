@@ -12,7 +12,7 @@
  "home_tile_items": 4,
  "offers_first": true,
  "new_days": 14,
- "low_stock": 5,
+ "low_stock": 1,
  "limit_to_stock": true,
  "notice": "",
  "show_qty": false,
