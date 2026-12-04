@@ -278,8 +278,9 @@ function priceHtml(p) {
 function priceText(p) { const a = p.v.map(x => x.p), mn = Math.min.apply(null, a), mx = Math.max.apply(null, a); return (mx - mn > 0.005 ? 'من ' : '') + fmt(mn) + ' ج'; }
 function norm(raw) {
   return raw.map(p => {
-    const v = (p.v || []).filter(x => x.p >= CFG.min_price);
+    let v = (p.v || []).filter(x => x.p >= CFG.min_price);
     if (!v.length) return null;
+    const mo = manualOffer(p); if (mo) v = v.map(x => mo > x.p ? Object.assign({}, x, {o: mo}) : x);
     let disc = 0; v.forEach(x => { if (x.o && x.o > x.p) disc = Math.max(disc, Math.round((x.o - x.p) / x.o * 100)); });
     return Object.assign({}, p, {v: v, q: v.reduce((a, x) => a + x.q, 0), key: ar((p.n || '') + ' ' + (p.c || '') + ' ' + (p.g || '') + ' ' + v.map(x => x.l || '').join(' ')), isNew: isNew(p.cd), off: disc > 0, disc: disc});
   }).filter(Boolean).sort((a, b) => (CFG.offers_first ? (b.off - a.off) : 0) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
@@ -936,12 +937,35 @@ async function loadCfg() {
   try { const r = await fetch('app.json', {cache: 'no-cache'}); if (r.ok) { const j = await r.json(); CFG = Object.assign({}, DEF, j); try { localStorage.setItem('tb_cfg', JSON.stringify(j)); } catch (e) {} return; } } catch (e) {}
   try { CFG = Object.assign({}, DEF, JSON.parse(localStorage.getItem('tb_cfg') || '{}')); } catch (e) {}
 }
+let OFFERS = {};   /* العروض اليدوية من offers.json (اختياري): رقم/كود المنتج -> السعر القديم + تاريخ انتهاء */
+async function loadOffers() {
+  const pick = j => (j && typeof j === 'object' && j.offers && typeof j.offers === 'object' && !Array.isArray(j.offers)) ? j.offers : {};
+  try {
+    const r = await fetch('offers.json', {cache: 'no-cache'});
+    if (r.ok) {
+      const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { j = JSON.parse(txt.replace(/,(\s*[}\]])/g, '$1')); }
+      OFFERS = pick(j); try { localStorage.setItem('tb_offers', JSON.stringify(OFFERS)); } catch (e) {} return;
+    } else if (r.status === 404) { OFFERS = {}; try { localStorage.removeItem('tb_offers'); } catch (e) {} return; }
+  } catch (e) {}
+  try { OFFERS = JSON.parse(localStorage.getItem('tb_offers') || '{}') || {}; } catch (e) { OFFERS = {}; }
+}
+const todayStr = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+function manualOffer(p) {
+  let m = OFFERS[String(p.id)]; if (m == null && p.c) m = OFFERS[p.c];
+  if (typeof m === 'number' || typeof m === 'string') m = {old: m};
+  if (!m || typeof m !== 'object') return null;
+  const old = parseFloat(m.old); if (!(old > 0)) return null;
+  const u = typeof m.until === 'string' ? m.until.trim() : '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(u) && todayStr() > u) return null;   /* العرض خلص */
+  return old;
+}
 let CATCOL = {};   /* ألوان خلفية الفئات اللي إنت اخترتها (cat_colors.json) - اختياري */
 const okCol = v => typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|(rgb|hsl)a?\([0-9.,%\s\/]+\))$/.test(v.trim());
 async function loadColors() {
   try {
     const r = await fetch('cat_colors.json', {cache: 'no-cache'});
-    if (r.ok) { const j = await r.json(); if (j && typeof j === 'object' && !Array.isArray(j)) { CATCOL = j; try { localStorage.setItem('tb_colors', JSON.stringify(j)); } catch (e) {} return; } }
+    if (r.ok) { const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { j = JSON.parse(txt.replace(/,(\s*[}\]])/g, '$1')); }   /* بنسامح لو في فاصلة زيادة في آخر سطر */
+      if (j && typeof j === 'object' && !Array.isArray(j)) { CATCOL = j; try { localStorage.setItem('tb_colors', JSON.stringify(j)); } catch (e) {} return; } }
     else if (r.status === 404) { CATCOL = {}; try { localStorage.removeItem('tb_colors'); } catch (e) {} return; }
   } catch (e) {}
   try { CATCOL = JSON.parse(localStorage.getItem('tb_colors') || '{}') || {}; } catch (e) { CATCOL = {}; }
@@ -955,7 +979,7 @@ async function prefetchAll() {
 }
 async function init() {
   $('#empty').style.display = 'block'; $('#empty').textContent = 'جاري تحميل المنتجات…';
-  await Promise.all([loadCfg(), loadColors()]); applyCfg(); renderBar(); initStats(); renderHist(); renderInfo();
+  await Promise.all([loadCfg(), loadColors(), loadOffers()]); applyCfg(); renderBar(); initStats(); renderHist(); renderInfo();
   try {
     const r = await fetch('catalog.json', {cache: 'no-cache'}); if (!r.ok) throw new Error('HTTP ' + r.status);
     P = norm(await r.json()); byId = {}; P.forEach(p => byId[p.id] = p);

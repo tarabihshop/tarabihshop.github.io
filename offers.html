@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E6B5C">
+<title>العروض - طرابيه</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#F4F5F7;color:#1F2937;line-height:1.6}
+header{background:#0E6B5C;color:#fff;padding:14px;font-weight:800;font-size:18px;text-align:center}
+main{max-width:820px;margin:0 auto;padding:14px 14px 130px}
+.help{background:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.help ol{margin:6px 0 0;padding-inline-start:20px}
+h3{margin:18px 2px 4px;font-size:16px}
+#q{width:100%;margin-top:12px;border:1px solid #D9DDE3;border-radius:14px;padding:13px 14px;font-size:16px;font-family:inherit;background:#fff}
+.row{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:14px;padding:10px 12px;margin-top:10px;box-shadow:0 1px 2px rgba(16,24,40,.08);border:1px solid #ECEEF1}
+.row.cur{border-color:#0E6B5C}
+.row img{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#EEF0F3;flex:none}
+.inf{flex:1;min-width:0}
+.inf b{display:block;overflow:hidden;text-overflow:ellipsis}
+.inf small{color:#6B7280;font-size:12px;display:block}
+.tag{display:inline-block;background:#FEF3C7;color:#92400E;border-radius:8px;padding:0 7px;font-size:11px;font-weight:700;margin-inline-start:6px}
+.tag.x{background:#FEE2E2;color:#991B1B}
+.f{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:flex-end}
+.f label{display:flex;flex-direction:column;font-size:12px;color:#4B5563;gap:2px}
+.f input{border:1px solid #D9DDE3;border-radius:10px;padding:8px;font-size:15px;font-family:inherit;width:110px}
+.f input.date{width:150px}
+.note{font-size:13px;margin-top:6px;font-weight:700;color:#0E6B5C}
+.note.bad{color:#B91C1C}
+button.add,button.del{border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer}
+button.add{background:#0E6B5C;color:#fff}
+button.del{background:#FEE2E2;color:#991B1B}
+#msg,.empty{text-align:center;color:#6B7280;padding:18px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.1);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.bar button{border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;background:#0E6B5C;color:#fff}
+.bar button.alt{background:#E5F1EE;color:#0E6B5C}
+textarea{width:100%;min-height:120px;margin-top:14px;border:1px solid #D9DDE3;border-radius:12px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px;direction:ltr;text-align:left}
+</style>
+</head>
+<body>
+<header>⭐ العروض اليدوية</header>
+<main>
+  <div class="help"><b>إزاي تستخدمها:</b>
+    <ol>
+      <li>دوّر على المنتج بالاسم أو الكود، واضغط <b>＋ ضيف للعروض</b>.</li>
+      <li>اكتب <b>السعر القديم</b> (أو نسبة الخصم وهو يحسبه)، وتاريخ الانتهاء لو عاوز العرض يقف لوحده.</li>
+      <li>اضغط <b>تنزيل الملف</b>، وحط <b>offers.json</b> في فولدر <b>web</b> (بدل القديم) وشغّل <b>run_publish.bat</b>.</li>
+    </ol>
+    <div style="margin-top:6px;color:#6B7280;font-size:13px">السعر اللي بيتباع بيه هو اللي في أودو زي ما هو. السعر القديم بيظهر مشطوب بس، فاكتب سعر قديم حقيقي.</div>
+  </div>
+  <input id="q" type="search" placeholder="🔍 ابحث باسم المنتج أو الكود أو الرقم" autocomplete="off">
+  <div id="msg">⏳ بنحمّل المنتجات...</div>
+  <h3 id="hcur" style="display:none"></h3>
+  <div id="cur"></div>
+  <h3 id="hres" style="display:none">نتائج البحث</h3>
+  <div id="res"></div>
+  <div id="xtra"></div>
+  <textarea id="out" readonly aria-label="محتوى الملف"></textarea>
+</main>
+<div class="bar"><button id="dl">⬇️ تنزيل الملف</button><button class="alt" id="cp">📋 نسخ المحتوى</button><button class="alt" id="clr">↺ مسح كل العروض</button></div>
+<script>
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const HELP = 'كل عرض: رقم المنتج (أو الكود الداخلي) والسعر القديم (لازم يكون أكبر من السعر الحالي)، وتاريخ الانتهاء اختياري بصيغة 2026-12-31. الأسهل: افتح offers.html من الموقع، اختار المنتجات، وانزّل الملف.';
+const AD = '٠١٢٣٤٥٦٧٨٩';
+const norm = t => String(t == null ? '' : t).toLowerCase().replace(/[٠-٩]/g, d => AD.indexOf(d)).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+const fmt = n => { const r = Math.round(n * 10) / 10; return r % 1 === 0 ? String(Math.round(r)) : r.toFixed(1); };
+const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+let prods = [], offers = {};   /* offers: key -> {old: '150', until: '2026-12-31'} */
+async function getJson(u, lenient) {
+  try { const r = await fetch(u, {cache: 'no-cache'}); if (r.ok) { const t = await r.text(); try { return JSON.parse(t); } catch (e) { if (!lenient) throw e; return JSON.parse(t.replace(/,(\s*[}\]])/g, '$1')); } } } catch (e) {}
+  return null;
+}
+const prodFor = k => prods.find(p => String(p.id) === k || (p.c && p.c === k));
+const minPrice = p => Math.min.apply(null, p.v.map(v => v.p));
+function json() {
+  const o = {};
+  Object.keys(offers).sort((a, b) => (+a || 1e9) - (+b || 1e9) || a.localeCompare(b)).forEach(k => {
+    const e = offers[k], old = parseFloat(e.old);
+    if (old > 0) { const r = {old: old}; if (e.until) r.until = e.until; o[k] = r; }
+  });
+  return JSON.stringify({_help: HELP, offers: o}, null, 2);
+}
+function status(k) {
+  const e = offers[k], p = prodFor(k), old = parseFloat(e.old);
+  if (!p) return ['', ''];
+  const price = minPrice(p);
+  if (!(old > 0)) return ['bad', 'اكتب السعر القديم عشان العرض يظهر'];
+  if (!(old > price)) return ['bad', 'مش هيظهر: السعر القديم لازم يكون أكبر من السعر الحالي (' + fmt(price) + ' ج)'];
+  let t = '✔ هيظهر بخصم ' + Math.round((old - price) / old * 100) + '%';
+  if (e.until && e.until < today()) return ['bad', '⏰ العرض ده انتهى بتاريخه، مش هيظهر'];
+  if (e.until) t += ' لحد \u2066' + e.until + '\u2069';
+  return ['', t];
+}
+function thumb(p) { return '<img loading="lazy" alt="" src="t/' + esc(p.id) + '.jpg" onerror="this.style.visibility=\'hidden\'">'; }
+function meta(p) { return '#' + esc(p.id) + (p.c ? ' • ' + esc(p.c) : '') + (p.g ? ' • ' + esc(p.g) : ''); }
+function priceTxt(p) { const a = p.v.map(v => v.p), mn = Math.min.apply(null, a), mx = Math.max.apply(null, a); return 'السعر الحالي: ' + (mx - mn > 0.005 ? 'من ' : '') + fmt(mn) + ' ج'; }
+function curRow(k) {
+  const p = prodFor(k), e = offers[k], st = status(k);
+  return '<div class="row cur" data-k="' + esc(k) + '">' + (p ? thumb(p) : '') + '<div class="inf"><b>' + (p ? esc(p.n) : 'منتج مش لاقيه (' + esc(k) + ')') + (p && p.v.some(v => v.o) ? '<span class="tag">فيه عرض تلقائي</span>' : '') + '</b><small>' + (p ? meta(p) + ' • ' + priceTxt(p) : 'الرقم/الكود ده مش موجود في الكتالوج دلوقتي') + '</small>' +
+    '<div class="f"><label>السعر القديم<input class="old" type="number" min="0" step="any" inputmode="decimal" value="' + esc(e.old) + '"></label>' +
+    (p ? '<label>أو خصم %<input class="pct" type="number" min="1" max="90" step="1" inputmode="numeric" placeholder="مثلاً 20"></label>' : '') +
+    '<label>ينتهي في (اختياري)<input class="date" type="date" value="' + esc(e.until || '') + '"></label><button class="del">✖ شيل</button></div>' +
+    '<div class="note ' + st[0] + '">' + esc(st[1]) + '</div></div></div>';
+}
+function resRow(p) {
+  return '<div class="row" data-id="' + esc(p.id) + '">' + thumb(p) + '<div class="inf"><b>' + esc(p.n) + (p.v.some(v => v.o) ? '<span class="tag">فيه عرض تلقائي</span>' : '') + '</b><small>' + meta(p) + ' • ' + priceTxt(p) + '</small></div><button class="add">＋ ضيف للعروض</button></div>';
+}
+function render() {
+  const keys = Object.keys(offers), found = keys.filter(k => prodFor(k)), lost = keys.filter(k => !prodFor(k));
+  $('#hcur').style.display = keys.length ? 'block' : 'none'; $('#hcur').textContent = 'المنتجات في العروض (' + keys.length + ')';
+  $('#cur').innerHTML = found.map(curRow).join('') + lost.map(curRow).join('');
+  const q = norm($('#q').value).trim(), words = q.split(/\s+/).filter(Boolean);
+  if (words.length) {
+    const hits = prods.filter(p => { const t = norm(p.n + ' ' + (p.c || '') + ' ' + p.id + ' ' + (p.g || '')); return words.every(w => t.indexOf(w) >= 0); }).slice(0, 25);
+    $('#hres').style.display = 'block'; $('#res').innerHTML = hits.length ? hits.map(resRow).join('') : '<div class="empty">مفيش منتج بالاسم ده</div>';
+  } else { $('#hres').style.display = 'none'; $('#res').innerHTML = ''; }
+  $('#out').value = json();
+}
+function refreshRow(row) {
+  const k = row.dataset.k, st = status(k), n = row.querySelector('.note');
+  n.className = 'note ' + st[0]; n.textContent = st[1]; $('#out').value = json();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('.add');
+  if (a) { const id = a.closest('.row').dataset.id; if (!offers[id]) offers[id] = {old: '', until: ''}; render(); const f = document.querySelector('.row.cur[data-k="' + id + '"] .old'); if (f) { f.focus(); f.scrollIntoView({block: 'center'}); } return; }
+  const d = e.target.closest('.del');
+  if (d) { delete offers[d.closest('.row').dataset.k]; render(); }
+});
+document.addEventListener('input', e => {
+  const row = e.target.closest('.row.cur'); if (!row) return;
+  const k = row.dataset.k, el = e.target;
+  if (el.classList.contains('old')) offers[k].old = el.value;
+  else if (el.classList.contains('date')) offers[k].until = el.value;
+  else if (el.classList.contains('pct')) {
+    const p = prodFor(k), pc = parseFloat(el.value);
+    if (p && pc > 0 && pc < 90) { const old = Math.round(minPrice(p) / (1 - pc / 100)); offers[k].old = String(old); row.querySelector('.old').value = old; }
+  }
+  refreshRow(row);
+});
+$('#q').addEventListener('input', render);
+$('#dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json()], {type: 'application/json'})); a.download = 'offers.json'; document.body.appendChild(a); a.click(); a.remove(); };
+$('#cp').onclick = () => {
+  const ok = () => { $('#cp').textContent = '✔ اتنسخ'; setTimeout(() => { $('#cp').textContent = '📋 نسخ المحتوى'; }, 1500); };
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(json()) : Promise.reject()).then(ok).catch(() => { $('#out').select(); try { document.execCommand('copy'); ok(); } catch (e) {} });
+};
+$('#clr').onclick = () => { if (!Object.keys(offers).length || confirm('تمسح كل العروض اليدوية؟')) { offers = {}; render(); } };
+(async function main() {
+  const [cat, cur] = await Promise.all([getJson('catalog.json'), getJson('offers.json', true)]);
+  if (!cat) { $('#msg').textContent = 'مقدرتش أحمّل الكتالوج - افتح الصفحة من الموقع نفسه (مش من الملف على الجهاز).'; return; }
+  prods = cat.filter(p => p && p.v && p.v.length);
+  const src = cur && cur.offers && typeof cur.offers === 'object' && !Array.isArray(cur.offers) ? cur.offers : {};
+  Object.keys(src).forEach(k => { let m = src[k]; if (typeof m === 'number' || typeof m === 'string') m = {old: m}; if (m && typeof m === 'object') offers[k] = {old: m.old == null ? '' : String(m.old), until: typeof m.until === 'string' ? m.until : ''}; });
+  $('#msg').style.display = 'none'; render();
+})();
+})();
+</script>
+</body>
+</html>
