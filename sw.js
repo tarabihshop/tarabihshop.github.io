@@ -5,7 +5,10 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== IMG && k !== FONT).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== IMG && k !== FONT).map(k => caches.delete(k))))
+    // نسخ قديمة من offers.json / cat_colors.json كانت بتتخزن مع الصور وتفضل ظاهرة للأبد - بنمسحها
+    .then(() => caches.open(IMG)).then(c => c.keys().then(rs => Promise.all(rs.filter(q => new URL(q.url).pathname.endsWith('.json')).map(q => c.delete(q)))))
+    .then(() => self.clients.claim()));
 });
 function networkFirst(req) {
   const net = fetch(req).then(res => { if (res.ok) { const cp = res.clone(); caches.open(SHELL).then(c => c.put(req, cp)); } return res; });
@@ -26,7 +29,8 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin) return;
   const p = u.pathname;
-  if (r.mode === 'navigate' || p.endsWith('/catalog.json') || p.endsWith('/app.json') || p.endsWith('/index.html') || p.endsWith('/sw.js')) {
+  // كل ملفات json (الكتالوج، الإعدادات، العروض اليدوية، ألوان الفئات): من النت الأول عشان أي تعديل يظهر على طول
+  if (r.mode === 'navigate' || p.endsWith('.json') || p.endsWith('/index.html') || p.endsWith('/sw.js')) {
     e.respondWith(networkFirst(r)); return;
   }
   e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
