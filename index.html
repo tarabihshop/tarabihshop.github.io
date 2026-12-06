@@ -23,7 +23,7 @@ button{font-family:inherit;cursor:pointer}
 header{background:var(--brand);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header img{width:42px;height:42px;border-radius:10px}
 header .t{flex:1;line-height:1.2}header .t b{font-size:21px;display:block}header .t small{opacity:.8;font-size:12px}
-#install{display:none;position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top) / 2);transform:translate(-50%,-50%);white-space:nowrap;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:12px;padding:8px 14px;font-size:14px}
+#install{display:none;flex:none;white-space:nowrap;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:12px;padding:8px 12px;font-size:13px}
 #hist{display:none;white-space:nowrap;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:12px;padding:8px 12px;font-size:13px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 10px}
 #banner{margin:10px 2px 0;background:rgba(21,128,61,.12);color:var(--green);font-weight:700;font-size:13px;text-align:center;padding:9px 10px;border-radius:12px}
@@ -1121,7 +1121,9 @@ let dip;
 const wasInstalled = () => { try { const t = +localStorage.getItem('tb_inst'); return !!t && Date.now() - t < 120 * 86400000; } catch (e) { return false; } };
 const markInstalled = () => { try { localStorage.setItem('tb_inst', String(Date.now())); } catch (e) {} };
 if (isStandalone()) markInstalled();
-if (!isStandalone() && !wasInstalled()) $('#install').style.display = 'block';  /* بنعرضه دايمًا إلا لو متثبّت، ولو المتصفح مادّاش إذن التثبيت بنشرح الطريقة */
+const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+/* على الموبايل بنعرضه دايمًا (إلا لو متثبّت). على الكمبيوتر بيظهر بس لما المتصفح نفسه يسمح بالتثبيت */
+if (isPhone && !isStandalone() && !wasInstalled()) $('#install').style.display = 'block';
 /* وصول إذن التثبيت معناه إن التطبيق مش متثبّت (أو اتمسح) */
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; try { localStorage.removeItem('tb_inst'); } catch (er) {} $('#install').style.display = 'block'; });
 window.addEventListener('appinstalled', () => { markInstalled(); dip = null; $('#install').style.display = 'none'; });
@@ -1131,6 +1133,8 @@ $('#install').addEventListener('click', async () => {
   const ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/i.test(ua), inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|; wv\)/i.test(ua);
   let how;
   if (framed) how = 'التثبيت مش بيشتغل من جوه موقع تاني. افتح <a href="' + location.href.split('#')[0] + '" target="_blank"><b>الرابط المباشر للكتالوج</b></a> وبعدين اضغط «ثبّت».';
+  else if (!isPhone && /Edg\//.test(ua)) how = 'في Edge: اضغط <b>…</b> فوق على اليمين ← <b>التطبيقات</b> ← <b>«تثبيت هذا الموقع كتطبيق»</b>.';
+  else if (!isPhone) how = 'اضغط أيقونة التثبيت في آخر شريط العنوان، أو القايمة <b>⋮</b> ← <b>«حفظ ومشاركة»</b> ← <b>«تثبيت الصفحة كتطبيق»</b>.';
   else if (ios) how = 'افتح الرابط في <b>Safari</b>، واضغط زرار المشاركة ⬆️ تحت، واختار <b>«إضافة إلى الشاشة الرئيسية»</b>.';
   else how = 'اضغط على القايمة <b>⋮</b> (فوق في المتصفح) واختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
   openSheet('<h2 style="margin-top:4px">⬇️ تثبيت الكتالوج على موبايلك</h2><div class="tot" style="line-height:1.9">' + how + '</div>' +
