@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tarabihshop.github.io/sitemap.xml
