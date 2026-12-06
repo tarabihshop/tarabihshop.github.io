@@ -298,14 +298,14 @@ function norm(raw) {
     if (!v.length) return null;
     const mo = manualOffer(p); if (mo) v = v.map(x => mo > x.p ? Object.assign({}, x, {o: mo}) : x);
     let disc = 0; v.forEach(x => { if (x.o && x.o > x.p) disc = Math.max(disc, Math.round((x.o - x.p) / x.o * 100)); });
-    return Object.assign({}, p, {v: v, q: v.reduce((a, x) => a + x.q, 0), key: ar((p.n || '') + ' ' + (p.c || '') + ' ' + (p.g || '') + ' ' + v.map(x => x.l || '').join(' ')), isNew: isNew(p.cd), off: disc > 0, disc: disc});
-  }).filter(Boolean).sort((a, b) => (CFG.offers_first ? (b.off - a.off) : 0) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
+    return Object.assign({}, p, {v: v, q: v.reduce((a, x) => a + x.q, 0), key: ar((p.n || '') + ' ' + (p.c || '') + ' ' + (p.g || '') + ' ' + v.map(x => x.l || '').join(' ')), isNew: isNew(p.cd), fresh: !isNew(p.cd) && isNew(p.lp), dt: (p.lp && p.lp > String(p.cd || '') ? p.lp : String(p.cd || '')), off: disc > 0, disc: disc});
+  }).filter(Boolean).sort((a, b) => (CFG.offers_first ? (b.off - a.off) : 0) || b.dt.localeCompare(a.dt) || b.id - a.id);
 }
 const imgUrl = (p, k) => { const q = byId[p.id] || p; return q.xm && (k === 't' || k === 'm') ? 'x/' + q.xm + '-' + k + '.jpg' : k + '/' + p.id + '.jpg?v=' + h(p.w); };
 
 /* ---------- الشبكة ---------- */
 function badge(p) {
-  const b = p.off ? ['off', 'خصم ' + p.disc + '%'] : p.isNew ? ['new', 'جديد'] : p.bs ? ['bs', 'الأكثر مبيعًا'] : null;
+  const b = p.off ? ['off', 'خصم ' + p.disc + '%'] : p.isNew ? ['new', 'جديد'] : p.fresh ? ['new', 'وصل حديثًا'] : p.bs ? ['bs', 'الأكثر مبيعًا'] : null;
   return b ? '<span class="bd ' + b[0] + '">' + b[1] + '</span>' : '';
 }
 function card(p) {
@@ -327,7 +327,7 @@ function secProducts(key) {
   if (key === '__offers__') return base.filter(p => p.off).sort((a, b) => b.disc - a.disc);
   if (key === '__top__') return base.filter(p => p.bs).sort((a, b) => a.bs - b.bs);
   const l = key === '__u35__' ? base.filter(p => minPrice(p) <= cheapMax()) : base.filter(p => p.g === key);
-  return l.sort((a, b) => (a.bs || 9999) - (b.bs || 9999) || String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
+  return l.sort((a, b) => (a.bs || 9999) - (b.bs || 9999) || b.dt.localeCompare(a.dt) || b.id - a.id);
 }
 function homeSpecs() {
   const cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
@@ -393,7 +393,7 @@ function renderGrid() {
   curList = P.filter(p => (!cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : cat === '__u35__' ? minPrice(p) <= cheapMax() : p.g === cat)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
   if (sortMode) {
     const mp = p => Math.min.apply(null, p.v.map(x => x.p));
-    curList.sort(sortMode === 'low' ? (a, b) => mp(a) - mp(b) : sortMode === 'high' ? (a, b) => mp(b) - mp(a) : sortMode === 'top' ? (a, b) => (a.bs || 9999) - (b.bs || 9999) : (a, b) => String(b.cd || '').localeCompare(String(a.cd || '')) || b.id - a.id);
+    curList.sort(sortMode === 'low' ? (a, b) => mp(a) - mp(b) : sortMode === 'high' ? (a, b) => mp(b) - mp(a) : sortMode === 'top' ? (a, b) => (a.bs || 9999) - (b.bs || 9999) : (a, b) => b.dt.localeCompare(a.dt) || b.id - a.id);
   }
   if (cat === '__top__' && !sortMode) curList.sort((a, b) => a.bs - b.bs);
   shown = Math.min(PAGE, curList.length);
