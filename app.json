@@ -12,6 +12,7 @@
  "home_tile_items": 4,
  "offers_first": true,
  "new_days": 14,
+ "arrivals_days": 30,
  "low_stock": 4,
  "limit_to_stock": true,
  "notice": "",
@@ -164,5 +165,5 @@
   "هدايا",
   "خصومات"
  ],
- "updated": "2026-12-09T18:05:44Z"
+ "updated": "2026-12-09T21:28:37Z"
 }
