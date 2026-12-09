@@ -11,8 +11,8 @@
  "cheap_max": 35,
  "home_tile_items": 4,
  "offers_first": true,
- "new_days": 14,
- "arrivals_days": 30,
+ "new_days": 20,
+ "arrivals_days": 20,
  "cat_bar": true,
  "low_stock": 4,
  "limit_to_stock": true,
@@ -30,6 +30,29 @@
  "hide_out_of_stock": true,
  "recent_source": [
   "purchase"
+ ],
+ "home_sections": [
+  "__new__",
+  "__offers__",
+  "__top__",
+  "__u35__",
+  "كوتشيات",
+  "شنط وكابات",
+  "حريمي",
+  "بناتي",
+  "اولادي",
+  "رجالي",
+  "شبابي",
+  "اطفال",
+  "مستلزمات",
+  "بلاستيك",
+  "ميلامين",
+  "معدن",
+  "زجاج",
+  "قماش",
+  "خشب",
+  "العاب",
+  "أخرى"
  ],
  "covers": {
   "معدن": [
@@ -166,5 +189,5 @@
   "هدايا",
   "خصومات"
  ],
- "updated": "2026-12-09T22:04:31Z"
+ "updated": "2026-12-09T22:21:21Z"
 }
