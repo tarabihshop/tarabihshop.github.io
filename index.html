@@ -30,8 +30,14 @@ header .t{flex:1;line-height:1.2}header .t b{font-size:21px;display:block}header
 #search{width:100%;margin-top:10px;border:0;background:#fff;border-radius:14px;padding:13px 16px;font-size:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-family:inherit}
 #qchips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none}
 #qchips::-webkit-scrollbar{display:none}
+#catbar{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+#catbar:empty{display:none}
+#catbar::-webkit-scrollbar{display:none}
 .chip-c{flex:none;border:0;background:#fff;color:var(--brand);border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700}
 .chip-c.on{background:var(--brand);color:#fff}
+.chip-c.cat{background:#E4EFEC;font-weight:500}
+.chip-c.cat.on{background:var(--brand);font-weight:700}
+
 
 #count{color:var(--mut);font-size:12px;padding:0 4px 8px}
 .shopbar{display:flex;align-items:center;gap:8px;margin:8px 2px 0;background:#fff;border-radius:14px;padding:7px 10px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
@@ -91,7 +97,7 @@ select.tool{display:block;min-width:0}
 .sa{display:none;position:absolute;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.96);box-shadow:0 1px 6px rgba(0,0,0,.3);color:var(--brand);font-size:22px;line-height:30px;padding:0;z-index:3;align-items:center;justify-content:center;cursor:pointer}
 .stw .sa{top:34%}
 .sa-r{right:2px}.sa-l{left:2px}
-@media (hover:hover) and (pointer:fine){.sa.on{display:flex}.strip,#qchips{cursor:grab}.strip.drag,#qchips.drag{cursor:grabbing}.strip img{-webkit-user-drag:none;user-select:none}}
+@media (hover:hover) and (pointer:fine){.sa.on{display:flex}.strip,#qchips,#catbar{cursor:grab}.strip.drag,#qchips.drag,#catbar.drag{cursor:grabbing}.strip img{-webkit-user-drag:none;user-select:none}}
 .strip{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
 .mini{flex:0 0 118px;background:#fff;border-radius:14px;padding:6px;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.06)}
@@ -213,6 +219,7 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
   <div id="info"></div>
   <input id="search" type="search" placeholder="🔍 ابحث بالاسم أو المقاس..." autocomplete="off">
   <div id="qchips"></div>
+  <div id="catbar"></div>
   <div id="cathead"></div>
   <div style="display:flex;gap:8px;padding-bottom:6px">
     <button id="fbtn" class="tool"></button>
@@ -422,18 +429,25 @@ function wireScroller(wrap, sc) {
 }
 function wireStrips(root) { root.querySelectorAll('.stw').forEach(w => wireScroller(w, w.querySelector('.strip'))); }
 let dragEl = null, dragX = 0, dragL = 0, dragMoved = false;
-document.addEventListener('mousedown', e => { const el = e.target.closest('.strip, #qchips'); if (!el || e.button !== 0) return; dragEl = el; dragX = e.clientX; dragL = el.scrollLeft; dragMoved = false; });
+document.addEventListener('mousedown', e => { const el = e.target.closest('.strip, #qchips, #catbar'); if (!el || e.button !== 0) return; dragEl = el; dragX = e.clientX; dragL = el.scrollLeft; dragMoved = false; });
 window.addEventListener('mousemove', e => { if (!dragEl) return; const dx = e.clientX - dragX; if (!dragMoved && Math.abs(dx) < 5) return; dragMoved = true; dragEl.classList.add('drag'); dragEl.scrollLeft = dragL - dx; });
 window.addEventListener('mouseup', () => { if (dragEl) { dragEl.classList.remove('drag'); dragEl = null; if (dragMoved) setTimeout(() => { dragMoved = false; }, 60); } });
 document.addEventListener('click', e => { if (dragMoved) { e.stopPropagation(); e.preventDefault(); dragMoved = false; } }, true);
 function renderChips() {
   const quick = (CFG.home === false ? [''] : ['', '__all__']).concat(favN() ? ['__fav__'] : [], P.some(p => p.arr && p.q > 0) ? ['__new__'] : [], P.some(p => p.bs) ? ['__top__'] : [], P.some(p => p.off) ? ['__offers__'] : [], P.some(p => p.q > 0 && minPrice(p) <= cheapMax()) ? ['__u35__'] : []);
   const groups = Array.from(new Set(P.map(p => p.g).filter(Boolean))).sort();
+  const catBar = CFG.cat_bar !== false && CFG.home !== false, cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
+  const ord = Array.isArray(CFG.cat_order) ? CFG.cat_order : [], rk = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
+  /* شريط الفئات: لو cat_tabs قايمة (من اللوحة) بيظهر اللي فيها بالترتيب وبالاسم اللي كتبته، وغير كده كل الفئات بترتيب POS */
+  const custom = Array.isArray(CFG.cat_tabs) && CFG.cat_tabs.length ? CFG.cat_tabs.map(x => typeof x === 'string' ? {g: x} : x).filter(x => x && x.g) : null;
+  const tabs = !catBar ? [] : (custom || Object.keys(cnt).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a]).map(g => ({g: g}))).filter(x => cnt[x.g] > 0);
   if (quick.indexOf(cat) < 0 && groups.indexOf(cat) < 0) cat = '';
   const lab = c => c === '__fav__' ? '❤️ المفضلة (' + favN() + ')' : c === '__new__' ? '🆕 وصل حديثًا' : c === '__top__' ? '🏆 الأكثر مبيعًا' : c === '__offers__' ? '🔥 العروض' : c === '__all__' ? 'كل المنتجات' : c === '__u35__' ? '💰 أقل من ' + cheapMax() + ' جنيه' : c ? esc(c) : (CFG.home === false ? 'الكل' : '🏠 الرئيسية');
-  const btn = c => '<button class="chip-c' + (c === cat ? ' on' : '') + '" data-c="' + esc(c) + '">' + lab(c) + '</button>';
-  $('#qchips').innerHTML = quick.map(btn).join('');
-  const ch = $('#cathead'), real = cat && !/^__/.test(cat);
+  const btn = (c, k, t) => '<button class="chip-c' + (k ? ' cat' : '') + (c === cat ? ' on' : '') + '" data-c="' + esc(c) + '">' + (t ? esc(t) : lab(c)) + '</button>';
+  $('#qchips').innerHTML = quick.map(c => btn(c, 0)).join('');
+  $('#catbar').innerHTML = tabs.map(x => btn(x.g, 1, x.t || x.g)).join('');
+  if (cat) { const on = $('#catbar .chip-c.on'); if (on) { try { on.scrollIntoView({inline: 'center', block: 'nearest'}); } catch (e) {} } }
+  const ch = $('#cathead'), real = cat && !/^__/.test(cat) && !tabs.some(x => x.g === cat);
   ch.classList.toggle('on', !!real);
   ch.innerHTML = real ? '<button class="chip-c" data-c="">→ ' + (CFG.home === false ? 'الكل' : 'الرئيسية') + '</button><h3>' + esc(cat) + '</h3>' : '';
 }
@@ -1095,7 +1109,7 @@ $('#home').addEventListener('click', e => {
   const b = e.target.closest('[data-c]');
   if (b) { cat = b.dataset.c; if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } renderChips(); renderGrid(); window.scrollTo(0, 0); }
 });
-$('#qchips').addEventListener('click', chipClick); $('#cathead').addEventListener('click', chipClick);
+$('#qchips').addEventListener('click', chipClick); $('#catbar').addEventListener('click', chipClick); $('#cathead').addEventListener('click', chipClick);
 let st, st2; $('#search').addEventListener('input', e => { const raw = e.target.value.trim(); clearTimeout(st); st = setTimeout(() => { q = ar(raw); renderGrid(); }, 150); clearTimeout(st2); st2 = setTimeout(() => { if (raw.length >= 2) { const hit = !q || P.some(p => p.key.indexOf(q) >= 0); track((hit ? 'search/' : 'nores/') + raw, 'بحث: ' + raw); } }, 1500); });
 $('#barbtn').addEventListener('click', openCart);
 $('#hist').addEventListener('click', openOrders);

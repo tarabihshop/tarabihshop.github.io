@@ -13,6 +13,7 @@
  "offers_first": true,
  "new_days": 14,
  "arrivals_days": 30,
+ "cat_bar": true,
  "low_stock": 4,
  "limit_to_stock": true,
  "notice": "",
@@ -165,5 +166,5 @@
   "هدايا",
   "خصومات"
  ],
- "updated": "2026-12-09T21:28:37Z"
+ "updated": "2026-12-09T22:04:31Z"
 }
