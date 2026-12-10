@@ -14,6 +14,7 @@
  "new_days": 20,
  "arrivals_days": 20,
  "cat_bar": true,
+ "home_dept_tiles": false,
  "use_departments": true,
  "departments": [
   {
@@ -424,5 +425,5 @@
   "هدايا",
   "خصومات"
  ],
- "updated": "2026-12-10T05:40:17Z"
+ "updated": "2026-12-10T08:56:43Z"
 }
