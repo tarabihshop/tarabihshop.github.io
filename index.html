@@ -402,24 +402,25 @@ let catPushed = false, dept = '';
 const mk = s => ar(String(s || '').replace(/\s+/g, '')).replace(/ميل/g, 'مل');
 let _dm = null;
 function deptInfo() {
-  if (_dm && _dm.P === P && _dm.n === P.length) return _dm;
+  if (_dm && _dm.P === P && _dm.n === P.length && _dm.sm === CFG.smart_sections) return _dm;
   const cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
   const real = Object.keys(cnt), byN = {}; real.forEach(g => byN[mk(g)] = g);
   const hide = new Set((Array.isArray(CFG.dept_hide) ? CFG.dept_hide : []).map(mk));
   const src = CFG.use_departments !== false && Array.isArray(CFG.departments) ? CFG.departments : [];
   const ord = Array.isArray(CFG.cat_order) ? CFG.cat_order : [], rk = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
-  const used = {}, list = [], title = {};
+  const used = {}, list = [], title = {}, season = {};
   src.forEach(d => {
     if (!d || !d.t) return; const cs = [];
     (d.cats || []).forEach(c => { const nm = typeof c === 'string' ? c : c && c.g, g = nm && byN[mk(nm)]; if (!g || used[g] || hide.has(mk(g))) return; used[g] = 1; cs.push(g); if (c && c.t) title[g] = c.t; });
     if (cs.length) list.push({t: d.t, cats: cs});
+    else { const sm = SMART().filter(x => x.dept === d.t); if (sm.length && P.some(p => p.q > 0 && sm.some(x => smartMatch(x, p)))) { list.push({t: d.t, cats: [], season: 1}); season[d.t] = sm; } }   /* قسم موسمي: مالوش فئات، منتجاته من الفئات الذكية اللي جواه - بيختفي لوحده لما تقفلها */
   });
   if (list.length) { const rest = real.filter(g => !used[g] && g !== 'أخرى' && !hide.has(mk(g))).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a]); if (rest.length) list.push({t: CFG.dept_other || '📦 أخرى', cats: rest}); }
   const of = {}; list.forEach(d => d.cats.forEach(g => of[g] = d.t));
-  return (_dm = {P: P, n: P.length, list: list, of: of, title: title, cnt: cnt});
+  return (_dm = {P: P, n: P.length, list: list, of: of, title: title, cnt: cnt, season: season, sm: CFG.smart_sections});
 }
 const DEPTS = () => deptInfo().list;
-const inScope = p => !dept || deptInfo().of[p.g] === dept;
+const inScope = p => { if (!dept) return true; const I = deptInfo(), ss = I.season[dept]; return ss ? ss.some(x => smartMatch(x, p)) : I.of[p.g] === dept; };
 const catTitle = g => deptInfo().title[g] || g;
 const SEC_TITLE = {__offers__: '🔥 العروض', __new__: '🆕 وصل حديثًا', __top__: '🏆 الأكثر مبيعًا'};
 const STRIPS = {__offers__: 1, __new__: 1, __top__: 1};
@@ -467,8 +468,8 @@ function homeSpecs() {
   const D = DEPTS();
   if (D.length) {
     const tt = g => { const t = deptInfo().title[g]; return t ? {title: t} : {}; };
-    if (dept) { const d = D.find(x => x.t === dept); return smartKeys(dept).concat(['__offers__', '__new__', '__top__', '__u35__'], d ? d.cats : []).map(g => Object.assign({g: g}, tt(g))); }
-    const out = smartKeys('top').concat(['__offers__', '__new__'], smartKeys('end')).map(g => ({g: g}));
+    if (dept) { const d = D.find(x => x.t === dept); return smartKeys(dept).concat(d && d.season ? [] : ['__offers__', '__new__', '__top__', '__u35__'], d ? d.cats : []).map(g => Object.assign({g: g}, tt(g))); }
+    const out = D.filter(d => d.season).reduce((a, d) => a.concat(smartKeys(d.t)), []).concat(smartKeys('top'), ['__offers__', '__new__'], smartKeys('end')).map(g => ({g: g}));
     if (CFG.home_dept_tiles) D.forEach(d => d.cats.forEach(g => out.push(Object.assign({g: g, d: d.t}, tt(g)))));
     return out;
   }
