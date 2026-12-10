@@ -262,6 +262,16 @@
   }
  ],
  "home": false,
+ "smart_sections": [
+  {
+   "id": "qzwq0",
+   "t": "⭐ رمضانيات",
+   "words": [
+    "رمضان"
+   ],
+   "pos": "top"
+  }
+ ],
  "covers": {
   "معدن": [
    408,
