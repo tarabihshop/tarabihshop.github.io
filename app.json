@@ -61,6 +61,10 @@
    "cats": [
     "العاب"
    ]
+  },
+  {
+   "t": "رمضان",
+   "cats": []
   }
  ],
  "dept_hide": [
@@ -265,11 +269,13 @@
  "home": false,
  "smart_sections": [
   {
-   "id": "chd1h",
+   "id": "mm8t7",
    "t": "⭐ رمضان",
    "words": [
     "رمضان"
-   ]
+   ],
+   "style": "card",
+   "pos": "top"
   }
  ],
  "covers": {
