@@ -199,7 +199,7 @@
   }
  ],
  "low_stock": 4,
- "limit_to_stock": true,
+ "limit_to_stock": false,
  "notice": "",
  "show_qty": false,
  "goatcounter": "",
@@ -425,5 +425,5 @@
   "هدايا",
   "خصومات"
  ],
- "updated": "2026-12-10T08:56:43Z"
+ "updated": "2026-12-10T11:40:16Z"
 }
