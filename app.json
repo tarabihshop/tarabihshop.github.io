@@ -237,7 +237,7 @@
   "العاب",
   "أخرى"
  ],
- "home_hide_rest": true,
+ "home_hide_rest": false,
  "cat_tabs": [
   {
    "g": "كوتشيات"
