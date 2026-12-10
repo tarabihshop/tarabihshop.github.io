@@ -214,6 +214,7 @@
   "purchase"
  ],
  "home_sections": [
+  "__s_chd1h__",
   "__new__",
   "__offers__",
   "__top__",
@@ -264,12 +265,11 @@
  "home": false,
  "smart_sections": [
   {
-   "id": "qzwq0",
-   "t": "⭐ رمضانيات",
+   "id": "chd1h",
+   "t": "⭐ رمضان",
    "words": [
     "رمضان"
-   ],
-   "pos": "top"
+   ]
   }
  ],
  "covers": {
