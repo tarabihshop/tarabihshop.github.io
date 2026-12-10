@@ -36,6 +36,8 @@ header .t{flex:1;line-height:1.2}header .t b{font-size:21px;display:block}header
 .chip-c{flex:none;border:0;background:#fff;color:var(--brand);border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700}
 .chip-c.on{background:var(--brand);color:#fff}
 .chip-c.cat{background:#E4EFEC;font-weight:500}
+.chip-c.dp{font-weight:800;font-size:15px;padding:10px 18px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.dhd{margin-top:18px}
 .chip-c.cat.on{background:var(--brand);font-weight:700}
 
 
@@ -325,13 +327,36 @@ function card(p) {
     (p.v.length > 1 ? '<div class="mut">📏 ' + esc(sizeList(p)) + '</div>' : '') + '</div>';
 }
 /* ---------- الصفحة الرئيسية بالأقسام ---------- */
-let catPushed = false;
+let catPushed = false, dept = '';
+/* ---------- الأقسام: كل قسم له فئات POS؛ بيتحدد من الإعداد departments ---------- */
+const mk = s => ar(String(s || '').replace(/\s+/g, '')).replace(/ميل/g, 'مل');
+let _dm = null;
+function deptInfo() {
+  if (_dm && _dm.P === P && _dm.n === P.length) return _dm;
+  const cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
+  const real = Object.keys(cnt), byN = {}; real.forEach(g => byN[mk(g)] = g);
+  const hide = new Set((Array.isArray(CFG.dept_hide) ? CFG.dept_hide : []).map(mk));
+  const src = CFG.use_departments !== false && Array.isArray(CFG.departments) ? CFG.departments : [];
+  const ord = Array.isArray(CFG.cat_order) ? CFG.cat_order : [], rk = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
+  const used = {}, list = [], title = {};
+  src.forEach(d => {
+    if (!d || !d.t) return; const cs = [];
+    (d.cats || []).forEach(c => { const nm = typeof c === 'string' ? c : c && c.g, g = nm && byN[mk(nm)]; if (!g || used[g] || hide.has(mk(g))) return; used[g] = 1; cs.push(g); if (c && c.t) title[g] = c.t; });
+    if (cs.length) list.push({t: d.t, cats: cs});
+  });
+  if (list.length) { const rest = real.filter(g => !used[g] && !hide.has(mk(g))).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a]); if (rest.length) list.push({t: CFG.dept_other || '📦 أخرى', cats: rest}); }
+  const of = {}; list.forEach(d => d.cats.forEach(g => of[g] = d.t));
+  return (_dm = {P: P, n: P.length, list: list, of: of, title: title, cnt: cnt});
+}
+const DEPTS = () => deptInfo().list;
+const inScope = p => !dept || deptInfo().of[p.g] === dept;
+const catTitle = g => deptInfo().title[g] || g;
 const SEC_TITLE = {__offers__: '🔥 العروض', __new__: '🆕 وصل حديثًا', __top__: '🏆 الأكثر مبيعًا'};
 const STRIPS = {__offers__: 1, __new__: 1, __top__: 1};
 const cheapMax = () => +CFG.cheap_max || 35;
 const titleOf = key => key === '__u35__' ? '💰 أقل من ' + cheapMax() + ' جنيه' : SEC_TITLE[key] || key;
 function secProducts(key) {
-  const base = P.filter(p => p.q > 0);
+  const base = P.filter(p => p.q > 0 && inScope(p));
   if (key === '__offers__') return base.filter(p => p.off).sort((a, b) => b.disc - a.disc);
   if (key === '__top__') return base.filter(p => p.bs).sort((a, b) => a.bs - b.bs);
   if (key === '__new__') return base.filter(p => p.arr).sort((a, b) => String(b.lp).localeCompare(String(a.lp)) || b.id - a.id);
@@ -339,6 +364,14 @@ function secProducts(key) {
   return l.sort((a, b) => (a.bs || 9999) - (b.bs || 9999) || b.dt.localeCompare(a.dt) || b.id - a.id);
 }
 function homeSpecs() {
+  const D = DEPTS();
+  if (D.length) {
+    const tt = g => { const t = deptInfo().title[g]; return t ? {title: t} : {}; };
+    if (dept) { const d = D.find(x => x.t === dept); return ['__offers__', '__new__', '__top__', '__u35__'].concat(d ? d.cats : []).map(g => Object.assign({g: g}, tt(g))); }
+    const out = ['__offers__', '__new__', '__top__'].map(g => ({g: g}));
+    D.forEach(d => d.cats.forEach(g => out.push(Object.assign({g: g, d: d.t}, tt(g)))));
+    return out;
+  }
   const cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
   const ord = Array.isArray(CFG.cat_order) ? CFG.cat_order : [], rk = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
   const rest = Object.keys(cnt).sort((a, b) => rk(a) - rk(b) || cnt[b] - cnt[a]);
@@ -358,7 +391,7 @@ function homeSections() {
   const n0 = +CFG.home_count || 10, res = [];
   homeSpecs().forEach(sp => {
     const strip = !!STRIPS[sp.g], all = secProducts(sp.g); if (all.length < (strip ? 2 : 1)) return;
-    res.push({g: sp.g, kind: strip ? 'strip' : 'card', title: sp.title || titleOf(sp.g), total: all.length,
+    res.push({g: sp.g, d: sp.d, kind: strip ? 'strip' : 'card', title: sp.title || titleOf(sp.g), total: all.length,
       list: strip ? all.slice(0, +sp.n || n0) : [], tiles: strip ? [] : tileItems(sp.g, all)});
   });
   return +CFG.home_max > 0 ? res.slice(0, +CFG.home_max) : res;
@@ -379,8 +412,12 @@ function renderHome(secs) {
   const el = $('#home'); let html = '', cards = '';
   const tones = tonesFor(secs.filter(sc => sc.kind === 'card' && sc.g !== '__u35__').map(sc => sc.g));
   const flush = () => { if (cards) { html += '<div class="cgrid">' + cards + '</div>'; cards = ''; } };
+  let lastD = null;
   secs.forEach(sc => {
-    if (sc.kind === 'card') { cards += cardHtml(sc, tones); return; }
+    if (sc.kind === 'card') {
+      if (!dept && sc.d && sc.d !== lastD) { flush(); lastD = sc.d; html += '<div class="hh dhd"><h3>' + esc(sc.d) + '</h3><button class="hm" data-d="' + esc(sc.d) + '">عرض القسم ›</button></div>'; }
+      cards += cardHtml(sc, tones); return;
+    }
     flush();
     html += '<section class="hs"><div class="hh"><h3>' + esc(sc.title) + '</h3><button class="hm" data-c="' + esc(sc.g) + '">عرض الكل (' + sc.total + ') ›</button></div>' + stripHtml(sc.list) + '</section>';
   });
@@ -399,7 +436,7 @@ function renderGrid() {
     $('#empty').style.display = 'none';
     return;
   }
-  curList = P.filter(p => (!cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : cat === '__new__' ? (p.arr && p.q > 0) : cat === '__u35__' ? minPrice(p) <= cheapMax() : p.g === cat)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
+  curList = P.filter(p => (!cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : cat === '__new__' ? (p.arr && p.q > 0) : cat === '__u35__' ? minPrice(p) <= cheapMax() : p.g === cat)) && (q || inScope(p)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
   if (sortMode) {
     const mp = p => Math.min.apply(null, p.v.map(x => x.p));
     curList.sort(sortMode === 'low' ? (a, b) => mp(a) - mp(b) : sortMode === 'high' ? (a, b) => mp(b) - mp(a) : sortMode === 'top' ? (a, b) => (a.bs || 9999) - (b.bs || 9999) : (a, b) => b.dt.localeCompare(a.dt) || b.id - a.id);
@@ -433,7 +470,29 @@ document.addEventListener('mousedown', e => { const el = e.target.closest('.stri
 window.addEventListener('mousemove', e => { if (!dragEl) return; const dx = e.clientX - dragX; if (!dragMoved && Math.abs(dx) < 5) return; dragMoved = true; dragEl.classList.add('drag'); dragEl.scrollLeft = dragL - dx; });
 window.addEventListener('mouseup', () => { if (dragEl) { dragEl.classList.remove('drag'); dragEl = null; if (dragMoved) setTimeout(() => { dragMoved = false; }, 60); } });
 document.addEventListener('click', e => { if (dragMoved) { e.stopPropagation(); e.preventDefault(); dragMoved = false; } }, true);
+function renderChipsD() {
+  const D = DEPTS(), info = deptInfo();
+  if (dept && !D.some(d => d.t === dept)) dept = '';
+  if (cat && !/^__/.test(cat)) { const od = info.of[cat]; if (!od) cat = ''; else dept = od; }
+  const sc = f => P.some(p => p.q > 0 && inScope(p) && f(p));
+  const has = {__new__: sc(p => p.arr), __top__: sc(p => p.bs), __offers__: sc(p => p.off), __u35__: sc(p => minPrice(p) <= cheapMax())};
+  if (/^__/.test(cat) && cat !== '__all__' && cat !== '__fav__' && !has[cat]) cat = '';
+  if (cat === '__fav__' && !favN()) cat = '';
+  const lab = c => c === '__new__' ? '🆕 وصل حديثًا' : c === '__top__' ? '🏆 الأكثر مبيعًا' : c === '__offers__' ? '🔥 العروض' : '💰 أقل من ' + cheapMax() + ' جنيه';
+  const b = (attrs, label, on, cls) => '<button class="chip-c' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" ' + attrs + '>' + label + '</button>';
+  $('#qchips').innerHTML = b('data-d="" data-c=""', '🏠 الرئيسية', !dept && cat === '') +
+    D.map(d => b('data-d="' + esc(d.t) + '" data-c=""', esc(d.t), dept === d.t, 'dp')).join('') +
+    b('data-d="" data-c="__all__"', 'كل المنتجات', !dept && cat === '__all__') +
+    (favN() ? b('data-d="" data-c="__fav__"', '❤️ المفضلة (' + favN() + ')', cat === '__fav__') : '');
+  const spec = ['__new__', '__offers__', '__top__', '__u35__'].filter(k => has[k]).map(k => b('data-c="' + k + '"', lab(k), cat === k));
+  const cur = dept && D.find(d => d.t === dept);
+  $('#catbar').innerHTML = cur ? b('data-c=""', 'الكل', cat === '') + cur.cats.map(g => b('data-c="' + esc(g) + '"', esc(catTitle(g)), cat === g, 'cat')).join('') + spec.join('') : spec.join('');
+  if (dept || cat) ['#qchips', '#catbar'].forEach(s => { const on = $(s + ' .chip-c.on'); if (on) { try { on.scrollIntoView({inline: 'center', block: 'nearest'}); } catch (e) {} } });
+  const ch = $('#cathead'); ch.classList.remove('on'); ch.innerHTML = '';
+}
 function renderChips() {
+  if (DEPTS().length) return renderChipsD();
+  dept = '';
   const quick = (CFG.home === false ? [''] : ['', '__all__']).concat(favN() ? ['__fav__'] : [], P.some(p => p.arr && p.q > 0) ? ['__new__'] : [], P.some(p => p.bs) ? ['__top__'] : [], P.some(p => p.off) ? ['__offers__'] : [], P.some(p => p.q > 0 && minPrice(p) <= cheapMax()) ? ['__u35__'] : []);
   const groups = Array.from(new Set(P.map(p => p.g).filter(Boolean))).sort();
   const catBar = CFG.cat_bar !== false && CFG.home !== false, cnt = {}; P.forEach(p => { if (p.q > 0 && p.g) cnt[p.g] = (cnt[p.g] || 0) + 1; });
@@ -633,6 +692,7 @@ function leavePV(after) {   /* نخرج من صفحة المنتج لقايمة 
 }
 function pvBack() { const st = history.state; if (st && st.pv && (st.d || 0) > 0) { try { history.back(); } catch (e) { leavePV(); } } else leavePV(); }
 function goCat(c) {
+  if (DEPTS().length) dept = c ? (deptInfo().of[c] || '') : '';
   if (c === '') { if (catPushed) { catPushed = false; try { history.back(); } catch (er) {} } cat = ''; }
   else { cat = c; if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } }
   renderChips(); renderGrid(); window.scrollTo(0, 0);
@@ -1100,14 +1160,24 @@ $('#grid').addEventListener('error', e => { if (e.target && e.target.tagName ===
 $('#fbtn').addEventListener('click', openFilter);
 $('#info').addEventListener('click', e => { const a = e.target.closest('a.si-l'); if (a) track('info/' + a.dataset.t, a.textContent); });
 document.addEventListener('keydown', e => { if (!sheetOpen || !$('#bigimg')) return; if (e.key === 'ArrowRight') navStep(1); else if (e.key === 'ArrowLeft') navStep(-1); });
-const chipClick = e => { const b = e.target.closest('.chip-c'); if (b) { cat = b.dataset.c; if (cat === '' && catPushed) { catPushed = false; try { history.back(); } catch (er) {} } renderChips(); renderGrid(); } };
+const chipClick = e => {
+  const b = e.target.closest('.chip-c'); if (!b) return;
+  const D = DEPTS().length > 0;
+  if (D && b.dataset.d !== undefined) dept = b.dataset.d;
+  cat = b.dataset.c || '';
+  if (!dept && cat === '') { if (catPushed) { catPushed = false; try { history.back(); } catch (er) {} } }
+  else if (D && !catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} }
+  renderChips(); renderGrid(); if (D) window.scrollTo(0, 0);
+};
 $('#home').addEventListener('click', e => {
   const qa = e.target.closest('.qa');
   if (qa) { const id = +qa.dataset.q, p = byId[id]; if (!p) return; navIds = []; navBack = []; curId = 0; if (p.v.filter(v => v.q >= 1).length === 1) quickAdd(id); else openProduct(id); return; }
   const mn = e.target.closest('.mini');
   if (mn) { navIds = Array.from(mn.closest('.strip').querySelectorAll('.mini')).map(m => +m.dataset.r); navBack = []; curId = 0; openProduct(+mn.dataset.r); return; }
+  const bd = e.target.closest('[data-d]');
+  if (bd) { dept = bd.dataset.d; cat = ''; if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } renderChips(); renderGrid(); window.scrollTo(0, 0); return; }
   const b = e.target.closest('[data-c]');
-  if (b) { cat = b.dataset.c; if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } renderChips(); renderGrid(); window.scrollTo(0, 0); }
+  if (b) { cat = b.dataset.c; if (DEPTS().length && deptInfo().of[cat]) dept = deptInfo().of[cat]; if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } renderChips(); renderGrid(); window.scrollTo(0, 0); }
 });
 $('#qchips').addEventListener('click', chipClick); $('#catbar').addEventListener('click', chipClick); $('#cathead').addEventListener('click', chipClick);
 let st, st2; $('#search').addEventListener('input', e => { const raw = e.target.value.trim(); clearTimeout(st); st = setTimeout(() => { q = ar(raw); renderGrid(); }, 150); clearTimeout(st2); st2 = setTimeout(() => { if (raw.length >= 2) { const hit = !q || P.some(p => p.key.indexOf(q) >= 0); track((hit ? 'search/' : 'nores/') + raw, 'بحث: ' + raw); } }, 1500); });
@@ -1122,7 +1192,7 @@ window.addEventListener('popstate', e => {
   const st = e.state;
   if (st && st.pv && byId[st.pv]) { pvD = st.d || 0; pvDirect = !!st.direct; openProduct(st.pv, 'none'); if (st.st) $('#pv').scrollTop = st.st; return; }
   if (pvOpen) closePV();
-  if (catPushed && !(e.state && (e.state.cat || e.state.sheet))) { catPushed = false; cat = ''; renderChips(); renderGrid(); }
+  if (catPushed && !(e.state && (e.state.cat || e.state.sheet))) { catPushed = false; cat = ''; dept = ''; renderChips(); renderGrid(); }
 });
 window.addEventListener('hashchange', () => {   /* لينك منتج اتكتب/اتلصق في نفس التاب */
   const st = history.state, m = /#p=(\d+)/.exec(location.hash);
