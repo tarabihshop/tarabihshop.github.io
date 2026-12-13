@@ -538,7 +538,7 @@ function renderGrid() {
     $('#empty').style.display = 'none';
     return;
   }
-  curList = P.filter(p => (!cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : cat === '__new__' ? (p.arr && p.q > 0) : cat === '__u35__' ? minPrice(p) <= cheapMax() : smartOf(cat) ? (p.q > 0 && smartMatch(smartOf(cat), p)) : p.g === cat)) && (q || inScope(p)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
+  curList = P.filter(p => (q || !cat || cat === '__all__' || (cat === '__offers__' ? p.off : cat === '__fav__' ? favs.has(p.id) : cat === '__top__' ? !!p.bs : cat === '__new__' ? (p.arr && p.q > 0) : cat === '__u35__' ? minPrice(p) <= cheapMax() : smartOf(cat) ? (p.q > 0 && smartMatch(smartOf(cat), p)) : p.g === cat)) && (q || inScope(p)) && (!q || p.key.indexOf(q) >= 0) && (!size || p.v.some(v => v.q >= 1 && matchRange(v.l, size))) && (prange === null || p.v.some(v => v.q >= 1 && v.p >= PRICE_RANGES[prange].min && v.p < PRICE_RANGES[prange].max)));
   if (sortMode) {
     const mp = p => Math.min.apply(null, p.v.map(x => x.p));
     curList.sort(sortMode === 'low' ? (a, b) => mp(a) - mp(b) : sortMode === 'high' ? (a, b) => mp(b) - mp(a) : sortMode === 'top' ? (a, b) => (a.bs || 9999) - (b.bs || 9999) : (a, b) => b.dt.localeCompare(a.dt) || b.id - a.id);
@@ -548,7 +548,7 @@ function renderGrid() {
   if (smartOf(cat) && !sortMode) smartSort(smartOf(cat), curList);
   shown = Math.min(PAGE, curList.length);
   $('#grid').innerHTML = curList.slice(0, shown).map(card).join('');
-  $('#count').textContent = curList.length + ' منتج' + (CFG.updated && fmtUpd(CFG.updated) ? ' • آخر تحديث: ' + fmtUpd(CFG.updated) : '');
+  $('#count').textContent = (q ? '🔍 ' + curList.length + ' نتيجة في كل المنتجات' : curList.length + ' منتج') + (!q && CFG.updated && fmtUpd(CFG.updated) ? ' • آخر تحديث: ' + fmtUpd(CFG.updated) : '');
   $('#empty').style.display = curList.length ? 'none' : 'block';
   $('#empty').textContent = P.length ? 'مفيش منتجات مطابقة للبحث' : '';
 }
@@ -1319,7 +1319,7 @@ $('#home').addEventListener('click', e => {
   if (b) { cat = b.dataset.c; const pd = dept; if (DEPTS().length && deptInfo().of[cat]) dept = deptInfo().of[cat]; if (dept !== pd) clearFilters(); if (!catPushed) { try { history.pushState({cat: 1}, ''); catPushed = true; } catch (er) {} } renderChips(); renderGrid(); window.scrollTo(0, 0); }
 });
 $('#depts').addEventListener('click', chipClick); $('#qchips').addEventListener('click', chipClick); $('#catbar').addEventListener('click', chipClick); $('#cathead').addEventListener('click', chipClick);
-let st, st2; $('#search').addEventListener('input', e => { const raw = e.target.value.trim(); clearTimeout(st); st = setTimeout(() => { q = ar(raw); renderGrid(); }, 150); clearTimeout(st2); st2 = setTimeout(() => { if (raw.length >= 2) { const hit = !q || P.some(p => p.key.indexOf(q) >= 0); track((hit ? 'search/' : 'nores/') + raw, 'بحث: ' + raw); } }, 1500); });
+let st, st2; $('#search').addEventListener('input', e => { const raw = e.target.value.trim(); clearTimeout(st); st = setTimeout(() => { const was = q; q = ar(raw); const go = () => { renderGrid(); if (q && !was) { const g = $('#grid'); if (g && g.getBoundingClientRect().top < 0) window.scrollTo(0, 0); } }; if (q && pvOpen) leavePV(go); else go(); }, 150); clearTimeout(st2); st2 = setTimeout(() => { if (raw.length >= 2) { const hit = !q || P.some(p => p.key.indexOf(q) >= 0); track((hit ? 'search/' : 'nores/') + raw, 'بحث: ' + raw); } }, 1500); });
 $('#barbtn').addEventListener('click', openCart);
 $('#hist').addEventListener('click', openOrders);
 $('#sort').addEventListener('change', e => { sortMode = e.target.value; renderGrid(); });
