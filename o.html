@@ -85,7 +85,7 @@ function buildInvoice(name, note, imgs) {
       if (imgs && !dry) {
         const bx = R - IMG, by = top - 30;
         ctx.fillStyle = '#EFEDE7'; ctx.fillRect(bx, by, IMG, IMG);
-        const im = imgs[l.id];
+        const im = imgs[l.gx || l.id];
         if (im) {
           const sc = Math.min(IMG / im.width, IMG / im.height), iw = im.width * sc, ih = im.height * sc;
           ctx.drawImage(im, bx + (IMG - iw) / 2, by + (IMG - ih) / 2, iw, ih);
@@ -93,6 +93,7 @@ function buildInvoice(name, note, imgs) {
       }
       ls.forEach(ln => { T(ln, TX, y, 'bold 30px ' + FONT, '#111'); y += 40; });
       if (l.l) { T('المقاس: ' + l.l, TX, y, '25px ' + FONT, '#666'); y += 36; }
+      if (l.g) { T('صورة ' + l.g, TX, y, '25px ' + FONT, '#666'); y += 36; }
       const nums = CFG.show_price && l.p > 0 ? (l.o > l.p ? '🔥 ' : '') + l.q + ' × ' + fmt(l.p) + ' = ' + fmt(l.q * l.p) + ' ج' : 'الكمية: ' + l.q;
       T(nums, L, top + 30, 'bold 27px ' + FONT, '#0E6B5C', 'left');
       if (imgs) y = Math.max(y, top - 30 + IMG + 6);
@@ -135,13 +136,15 @@ async function main() {
       const v = (prod.v || []).find(x => (x.l || '') === label);
       if (v && Math.abs(num(v.p, p) - p) > 0.005) diffs.push(n + ' (في الطلب ' + fmt(p) + ' ج - دلوقتي ' + fmt(num(v.p, p)) + ' ج)');
     }
-    return {id: id, l: label, q: q, n: n, p: p, o: o};
+    const g = num(r[5], 0), gx = /^[\w.-]{1,80}$/.test(String(r[6] || '')) ? String(r[6]) : '';
+    return {id: id, l: label, q: q, n: n, p: p, o: o, g: g > 0 ? g : 0, gx: g > 0 ? gx : ''};
   });
 
   const name = String(d.n || '').slice(0, 80), note = String(d.t || '').slice(0, 400);
   try { if (document.fonts) await Promise.all([document.fonts.load('400 26px Tajawal'), document.fonts.load('700 30px Tajawal')]); } catch (e) {}
   const imgs = {};
   await Promise.all(Array.from(new Set(cart.map(l => l.id))).map(async id => { const pr = byId[id]; imgs[id] = await loadImg(pr && pr.xm ? 'x/' + pr.xm + '-t.jpg' : 't/' + id + '.jpg'); }));
+  await Promise.all(Array.from(new Set(cart.filter(l => l.gx).map(l => l.gx))).map(async f => { imgs[f] = await loadImg('x/' + f); }));
   const c = buildInvoice(name, note, imgs);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   $('#out').src = URL.createObjectURL(blob);
