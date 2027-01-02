@@ -215,7 +215,7 @@
  "low_stock": 4,
  "limit_to_stock": false,
  "notice": "",
- "show_qty": false,
+ "show_qty": true,
  "goatcounter": "",
  "umami": "bfb1f154-f0eb-427d-ab0e-cc1a32c78a31",
  "product_pages": true,
@@ -477,5 +477,5 @@
   "هدايا",
   "خصومات"
  ],
- "updated": "2027-01-02T17:40:08Z"
+ "updated": "2027-01-02T18:01:10Z"
 }
