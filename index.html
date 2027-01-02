@@ -264,6 +264,11 @@ input.f,textarea.f{width:100%;border:0;background:#fff;border-radius:14px;paddin
 #prog{position:fixed;top:0;left:0;height:3px;background:var(--amber);width:0;z-index:50;transition:width .2s}
 #gpick{align-items:center;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:12px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;font-size:14px}
 #gpick .gpx{margin-inline-start:auto;border:0;background:#fff;border-radius:50%;width:26px;height:26px;cursor:pointer;color:#065F46}
+.kols{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.kol{display:flex;flex-direction:column;align-items:center;gap:2px;width:84px;padding:5px;border:2px solid #DCE4EC;border-radius:12px;background:#fff;font:inherit;color:inherit;cursor:pointer}
+.kol img{width:68px;height:68px;object-fit:contain;border-radius:8px}
+.kol span{font-weight:700;font-size:14px}.kol small{font-size:12px;opacity:.8}
+.kol.on{border-color:#0F5C4C;background:#EAF5F1}.kol.out{opacity:.5}
 </style>
 </head>
 <body>
@@ -349,8 +354,11 @@ function matchRange(label, rangeKey) {
   }
   return false;
 }
+/* ألوان المنتج بالترتيب: كل متغير فيه k = اللون، s = المقاس، i = صورة اللون */
+const colours = p => [...new Set(p.v.filter(x => x.k).map(x => x.k))];
 function sizeList(p) {
-  const a = p.v.filter(x => x.q >= 1 && x.l).map(x => x.l);
+  const a = [...new Set(p.v.filter(x => x.q >= 1 && x.l).map(x => x.s || x.l))], nc = colours(p).length;
+  if (nc > 1) return nc + (nc > 10 ? ' لون' : ' ألوان') + (p.v.some(x => x.s) ? ' · ' + a.slice(0, 4).join(' · ') + (a.length > 4 ? ' …' : '') : '');
   return a.length ? a.slice(0, 4).join(' · ') + (a.length > 4 ? ' …' : '') : p.v.length + ' مقاسات/خيارات';
 }
 function renderSizes() {
@@ -387,7 +395,7 @@ function card(p) {
     priceHtml(p) +
     '<span class="chip ' + s[1] + '">' + s[0] + '</span>' +
     (p.v.length > 1 ? '<div class="mut">📏 ' + esc(sizeList(p)) + '</div>' : '') +
-    '<div class="cta"><button class="add" data-add="' + p.id + '"' + (nok ? '' : ' disabled') + '>' + CART_ICON + '<span>' + (!nok ? 'نفد' : nok > 1 ? 'اختر المقاس' : 'أضف للسلة') + '</span></button>' +
+    '<div class="cta"><button class="add" data-add="' + p.id + '"' + (nok ? '' : ' disabled') + '>' + CART_ICON + '<span>' + (!nok ? 'نفد' : nok > 1 ? (colours(p).length > 1 ? 'اختر اللون' : 'اختر المقاس') : 'أضف للسلة') + '</span></button>' +
     '<button class="wq" data-wq="' + p.id + '" aria-label="اطلب عبر واتساب" title="اطلب عبر واتساب">' + WA_ICON + '</button></div></div></div>';
 }
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6"/></svg>';
@@ -848,7 +856,7 @@ function openProduct(id, mode) {
   if (sel < 0 && want) sel = p.v.findIndex(v => v.q >= 1 && ar(v.l).indexOf(want) >= 0);
   if (sel < 0) sel = Math.max(0, p.v.findIndex(v => v.q >= 1));
   let qty = 1;
-  const sizes = p.v.some(v => v.l), dp = descParts(p);
+  const cols = colours(p), sizes = p.v.some(v => v.l), dp = descParts(p);
   const ni = navIds.indexOf(id), hasNav = ni >= 0 && navIds.length > 1;
   const navHtml = hasNav ? '<button class="nv prev" data-nav="-1" aria-label="السابق"' + (ni === 0 ? ' disabled' : '') + '>‹</button><button class="nv next" data-nav="1" aria-label="التالي"' + (ni === navIds.length - 1 ? ' disabled' : '') + '>›</button><span class="nvc">منتج ' + (ni + 1) + ' من ' + navIds.length + '</span>' : '';
   const crumbs = '<nav class="crumbs"><button class="bkc" id="pvb3" aria-label="رجوع">→ رجوع</button><button class="cr" data-cr="">الرئيسية</button><i>‹</i>' + (p.g ? '<button class="cr" data-cr="' + esc(p.g) + '">' + esc(p.g) + '</button><i>‹</i>' : '') + '<b>' + esc(p.n) + '</b></nav>';
@@ -858,7 +866,8 @@ function openProduct(id, mode) {
     '<div class="pvinfo"><h2>' + esc(p.n) + '</h2>' +
     '<div class="prow">' + (CFG.show_price ? '<div id="dprice" class="pr big"></div>' : '') + '<div id="dstock"></div></div>' +
     (dp.gen ? '<div class="pd">' + esc(dp.gen) + '</div>' : '') +
-    (sizes ? '<div class="sec">📏 اختر المقاس / الخيار</div><div class="sizes" id="sizes"></div>' : '') +
+    (cols.length > 1 ? '<div class="sec">🎨 اختر اللون: <b id="kname"></b></div><div class="kols" id="kols"></div>' : '') +
+    (sizes && !(cols.length > 1 && !p.v.some(v => v.s)) ? '<div class="sec">📏 اختر المقاس / الخيار</div><div class="sizes" id="sizes"></div>' : '') +
     (dp.has ? '<div class="pd sn" id="sznote" style="display:none"></div>' : '') +
     '<div id="gpick" style="display:none"></div>' +
     '<div class="arow"><div class="stp"><button id="qm">−</button><b id="qv">1</b><button id="qp">+</button></div><button class="btn main" id="add">🛒 أضف للطلب</button></div>' +
@@ -898,7 +907,13 @@ function openProduct(id, mode) {
     const sn = $('#sznote');
     if (sn) { const k = Object.keys(dp.sz).find(k => lblTokens(v.l).indexOf(k) >= 0); sn.textContent = k ? dp.sz[k] : ''; sn.style.display = k ? 'block' : 'none'; }
     const sz = $('#sizes');
-    if (sz) sz.innerHTML = p.v.map((x, i) => '<button class="sz' + (i === sel ? ' on' : '') + (x.q < 1 ? ' out' : '') + '" data-i="' + i + '">' + esc(x.l || 'افتراضي') + (CFG.show_qty === false ? '' : ' · ' + fmt(x.q)) + '</button>').join('');
+    const multi = cols.length > 1;
+    if (multi) {
+      $('#kname').textContent = v.k;
+      $('#kols').innerHTML = cols.map(k => { const of = p.v.filter(x => x.k === k), n = of.reduce((a, x) => a + Math.max(0, x.q), 0);
+        return '<button class="kol' + (k === v.k ? ' on' : '') + (n < 1 ? ' out' : '') + '" data-k="' + esc(k) + '">' + (of[0].i ? '<img alt="" src="c/' + of[0].i + '-t.jpg">' : '') + '<span>' + esc(k) + '</span>' + (CFG.show_qty === false ? '' : '<small>' + (n < 1 ? 'نفد' : 'متاح ' + fmt(n)) + '</small>') + '</button>'; }).join('');
+    }
+    if (sz) sz.innerHTML = p.v.map((x, i) => multi && x.k !== v.k ? '' : '<button class="sz' + (i === sel ? ' on' : '') + (x.q < 1 ? ' out' : '') + '" data-i="' + i + '">' + esc((multi ? x.s : x.l) || 'افتراضي') + (CFG.show_qty === false ? '' : ' · ' + fmt(x.q)) + '</button>').join('');
   }
   el.onclick = e => {
     const cr = e.target.closest('.cr'); if (cr) { const c = cr.dataset.cr; leavePV(() => goCat(c)); return; }
@@ -910,7 +925,12 @@ function openProduct(id, mode) {
     if (b.classList.contains('gpx')) { if (gal) gal.go(0); return; }
     if (b.id === 'pvh') { leavePV(() => goCat('')); return; }
     if (b.dataset.nav) { navStep(+b.dataset.nav); return; }
-    if (b.classList.contains('sz')) { sel = +b.dataset.i; refresh(); }
+    if (b.classList.contains('kol')) {   /* نفس المقاس في اللون الجديد لو متاح، وإلا أول مقاس متاح */
+      const s0 = p.v[sel].s, of = p.v.map((x, i) => i).filter(i => p.v[i].k === b.dataset.k), ok = of.filter(i => p.v[i].q >= 1);
+      sel = ok.find(i => p.v[i].s === s0) ?? ok[0] ?? of[0];
+      refresh(); if (p.v[sel].i) { if (gal && gal.n > 1) gal.go(0); big.onload = null; $('#bigimg').src = 'c/' + p.v[sel].i + '-m.jpg'; }
+    }
+    else if (b.classList.contains('sz')) { sel = +b.dataset.i; refresh(); }
     else if (b.id === 'qm') { qty = Math.max(1, qty - 1); refresh(); }
     else if (b.id === 'qp') { qty = Math.min(Math.max(1, maxQ()), qty + 1); refresh(); }
     else if (b.id === 'shr' || b.id === 'shr2') { shareProduct(p, gal && gal.pick()); }
@@ -1117,7 +1137,7 @@ function waLink(text) {
 function linesHtml() {
   if (!cart.length) return '<div class="tot" style="text-align:center;color:var(--mut)">الطلب فاضي - ارجع للكتالوج واختار منتجات 🛍️</div>';
   return cart.map((l, i) => '<div class="line"><div class="im"><img alt="" src="' + (l.gx ? XU(l.gx) : imgUrl(l, 't')) + '"></div><div class="in"><b>' + esc(l.n) + '</b>' +
-    (l.l ? '<div class="mut">المقاس: ' + esc(l.l) + '</div>' : '') + (l.g ? '<div class="mut">📷 صورة ' + l.g + '</div>' : '') +
+    (l.l ? '<div class="mut">' + (/ \/ /.test(l.l) ? 'المقاس / اللون: ' : 'المقاس: ') + esc(l.l) + '</div>' : '') + (l.g ? '<div class="mut">📷 صورة ' + l.g + '</div>' : '') +
     (CFG.show_price && l.p > 0 ? '<div class="mut" style="color:var(--brand);font-weight:700">' + (l.o > l.p ? '<span class="old">' + fmt(l.o) + '</span>' : '') + fmt(l.p) + ' ج × ' + l.q + ' = ' + fmt(l.p * l.q) + ' ج</div>' : '') +
     '<div class="st"><button data-a="m" data-i="' + i + '">−</button><b>' + l.q + '</b><button data-a="p" data-i="' + i + '">+</button></div></div>' +
     '<button class="rm" data-a="r" data-i="' + i + '">✕</button></div>').join('');
